@@ -1,0 +1,12 @@
+{
+  "schema": "specnav.codegraph.claims_report.v1",
+  "generated_at": "2026-09-05T06:17:47.025Z",
+  "active_change": "ppt-agent-codex-plugin-migration",
+  "claims_file": "openspec/changes/ppt-agent-codex-plugin-migration/codegraph/claims-map.json",
+  "evidence_index": "openspec/changes/ppt-agent-codex-plugin-migration/codegraph/evidence-index.json",
+  "claims_count": 0,
+  "verified_claims": [],
+  "unverified_claims": [],
+  "blockers": [],
+  "warnings": []
+}

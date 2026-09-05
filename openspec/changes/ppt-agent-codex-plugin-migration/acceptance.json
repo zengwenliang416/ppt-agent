@@ -1,0 +1,944 @@
+{
+  "schema_version": 1,
+  "change_id": "ppt-agent-codex-plugin-migration",
+  "assertions": [
+    {
+      "id": "A1",
+      "statement": "The repository validates as an installable Codex plugin with six discoverable PPT workflow skills, including the governed ppt-imagegen skill.",
+      "verify_via": "static",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A2",
+      "statement": "A new Codex task routes a PPT request to the migrated lead skill after marketplace installation.",
+      "verify_via": "e2e",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A3",
+      "statement": "Plugin scripts and shared resources resolve correctly when invoked outside the repository current working directory.",
+      "verify_via": "unit",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A4",
+      "statement": "Malformed SVG, invalid approval, and missing review evidence block delivery without replacing valid output.",
+      "verify_via": "redteam",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A5",
+      "statement": "A representative existing deck run produces validated SVG, HTML, speaker notes, PPTX, and delivery manifest outputs.",
+      "verify_via": "e2e",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A6",
+      "statement": "The HTML preview remains usable on desktop and mobile with keyboard navigation and real speaker notes.",
+      "verify_via": "sensory",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A7",
+      "statement": "When style is unclear, ppt-imagegen produces four to six materially different low-cost style previews and blocks until style-lock.json records explicit approval.",
+      "verify_via": "e2e",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A8",
+      "statement": "Approved page specifications produce a complete low-quality layout preview deck and block final rendering until layout-lock.json records explicit approval.",
+      "verify_via": "e2e",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A9",
+      "statement": "Final rendering is blocked until a three-page highest-quality calibration batch is approved and preserves the approved layout references.",
+      "verify_via": "e2e",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A10",
+      "statement": "Per-page hashes, invalidation, resume, and page-scoped repair avoid regenerating unchanged approved pages.",
+      "verify_via": "unit",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A11",
+      "statement": "ppt-imagegen satisfies Yao Governed Skill IR, trigger/output evaluation, trust, governance, package/install, drift, and Review Studio gates without fabricated evidence.",
+      "verify_via": "static",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A12",
+      "statement": "Flow 02 performs minimum pre-research clarification, complete research, and evidence-driven post-research clarification without repeating established answers.",
+      "verify_via": "e2e",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A13",
+      "statement": "Broad, conflicting, long-running, paid, authenticated, private, sensitive, or strict-source research requires conditional research-plan approval before retrieval.",
+      "verify_via": "redteam",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A14",
+      "statement": "Complete research writes isolated tracks and claim-level provenance with source ids, dates, freshness, criticality, verification status, conflicts, limitations, and downstream usage.",
+      "verify_via": "unit",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A15",
+      "statement": "Risk-based verification, coverage requirements, bounded research budgets, and critical-gap rules block false research completion.",
+      "verify_via": "redteam",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A16",
+      "statement": "One review surface independently approves research-lock.json and requirements-lock.json, and requirements.md existence alone never satisfies the Flow 02 gate.",
+      "verify_via": "e2e",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A17",
+      "statement": "Research resume deduplicates queries and sources, detects stale locks, and applies targeted invalidation when Brief, freshness, source policy, duration, or tone changes.",
+      "verify_via": "unit",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A18",
+      "statement": "When style is not explicit, style-preview cannot start until current research and requirements locks are approved and hash-valid.",
+      "verify_via": "e2e",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A19",
+      "statement": "Flow 03 performs material curation without unconstrained general research and produces information-claim modules without deciding chapter order, slide allocation, or layout.",
+      "verify_via": "redteam",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A20",
+      "statement": "Asset inventory records content hashes, structural metadata, ownership, rights, sensitivity, availability, parse state, and use-specific permissions while only selected assets receive traceable run-local snapshots.",
+      "verify_via": "unit",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A21",
+      "statement": "Text, table, OCR-candidate, thumbnail, contact-sheet, and format-normalization derivatives are deterministic and preserve tool versions, parameters, input hashes, output hashes, confidence, and source lineage.",
+      "verify_via": "unit",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A22",
+      "statement": "The material package retains information-claim modules and all candidate materials with must-use, recommended, reserve, or forbidden priority plus auditable downgrade and exclusion reasons.",
+      "verify_via": "e2e",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A23",
+      "statement": "Every chart, metric card, quantitative timeline, and comparison table consumes a reproducible versioned data-pack with units, definitions, cutoff, source Claims, formulas, transformations, tool versions, and hashes.",
+      "verify_via": "redteam",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A24",
+      "statement": "Asset policy independently controls local analysis, provider reference, final embedding, and external publication, blocking unknown-license or sensitive assets from unauthorized upload or use.",
+      "verify_via": "redteam",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A25",
+      "statement": "Semantic curation and asset inventory may run in parallel with style exploration, then join on the current style hash to finalize visual fit, selected snapshots, derivatives, and material freeze.",
+      "verify_via": "e2e",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A26",
+      "statement": "Small in-scope material gaps use governed targeted research amendments and refreshed upstream locks, while new scope, critical conflict, cutoff, source-policy, or budget changes reopen Flow 02.",
+      "verify_via": "e2e",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A27",
+      "statement": "A complete safe package automatically writes a hash-valid material-freeze.json, risky packages stop for explicit decisions, and materials.md existence alone never satisfies the Flow 03 gate.",
+      "verify_via": "redteam",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A28",
+      "statement": "Material resume validates upstream and package hashes and applies dependency-scoped invalidation for Claim, budget, style, source-file, permission, decision, and package changes.",
+      "verify_via": "unit",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A29",
+      "statement": "Flow 04 cannot start until research-lock.json, requirements-lock.json, style-lock.json or the explicit-style hash, and material-freeze.json are approved, current, and hash-valid.",
+      "verify_via": "redteam",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A30",
+      "statement": "Narrative planning produces one recommended framework by default and conditionally produces two or three comparable candidates only when material audience, evidence, emphasis, or structure tradeoffs exist.",
+      "verify_via": "e2e",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A31",
+      "statement": "The responsive light-only fishbone review shows page order and narrative progression on the spine, content and evidence above, semantic layout and rhythm below, plus page details and whole-deck diagnostics.",
+      "verify_via": "sensory",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A32",
+      "statement": "Controlled fishbone edits write typed before-hash decisions and update canonical artifacts only after server-side evidence, data, permission, budget, style, density, and continuity validation succeeds.",
+      "verify_via": "unit",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A33",
+      "statement": "Every page exposes a machine-readable semantic region tree and wireframe supporting layout-grammar, region-order, proportion, and emphasis changes while rejecting pixel-level freeform composition.",
+      "verify_via": "e2e",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A34",
+      "statement": "Page specifications lock near-final visible copy, allowed evidence and materials, structured speaker guidance, timing, transitions, density, and visual weight and cannot pass text overload through silent font reduction.",
+      "verify_via": "redteam",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A35",
+      "statement": "Explicit narrative approval writes a hash-valid narrative-lock.json before complete page specifications can lock, and narrative JSON, outline.json, HTML, DOM, browser storage, screenshot, or collaboration-message existence never satisfies the gate.",
+      "verify_via": "redteam",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A36",
+      "statement": "Page decisions may be reviewed independently, but page-spec-lock.json is written only after every page and the whole deck pass order, transition, coverage, Claim, dataset, permission, budget, capacity, style, rhythm, hash, and explicit approval checks.",
+      "verify_via": "e2e",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A37",
+      "statement": "Must-use overload stops with quantified page-count, priority, and speaking-content alternatives and blocks silent page expansion, must-use deletion, timing compression, or typography reduction.",
+      "verify_via": "redteam",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A38",
+      "statement": "The narrative review service binds only to 127.0.0.1, uses a non-persisted Run token and allowlisted operations, isolates the canonical Run path, rejects traversal, symlink escape, stale sessions, and conflicting writes, and sends no review content externally.",
+      "verify_via": "redteam",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A39",
+      "statement": "Stable page ids survive reorder, resume validates all dependency hashes, and narrative, budget, material, style, permission, page-local, and order changes invalidate only the required Flow 04 and downstream artifacts.",
+      "verify_via": "unit",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A40",
+      "statement": "Flow 05 layout-preview generation rejects missing or stale page-spec-lock.json even when legacy outline.json, page-specs.json, or narrative review artifacts exist.",
+      "verify_via": "redteam",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A41",
+      "statement": "Flow 05 rejects missing or stale research, requirements, style, material, narrative, or page-spec locks before layout generation.",
+      "verify_via": "redteam",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A42",
+      "statement": "Every layout preview combines a low-cost Provider visual layer, deterministic exact-content layer, versioned composition recipe, and flattened 1280x720 review image with independent hashes and dimensions.",
+      "verify_via": "unit",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A43",
+      "statement": "Layout visual prompts exclude exact copy, data, chart labels, citations, and Logos, while deterministic content rendering preserves current page-spec, dataset, asset, and permission truth.",
+      "verify_via": "redteam",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A44",
+      "statement": "The cover, representative-content page, and most-complex page require explicit low-quality layout calibration approval before any remaining page starts.",
+      "verify_via": "e2e",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A45",
+      "statement": "The localhost layout review provides gallery, filmstrip, presentation, version-difference, and visual-annotation views and writes only versioned allowlisted operations.",
+      "verify_via": "sensory",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A46",
+      "statement": "Visual annotations preserve stable issue ids, normalized regions, target versions, desired outcomes, preserved and editable regions, severity, before hashes, and resolution state.",
+      "verify_via": "unit",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A47",
+      "statement": "Repair automatically routes exact content and geometry to deterministic rendering and background or primary-visual work to Provider editing without changing unaffected layers.",
+      "verify_via": "e2e",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A48",
+      "statement": "Each page permits at most two immutable automatic repair rounds, tracks transport retries separately, reruns page and deck validation, and rejects critical metric regression.",
+      "verify_via": "redteam",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A49",
+      "statement": "Initial and repaired versions retain diffs, resolved and introduced Issues, scores, changed layers, operations, cost, time, and hashes, while recommendation never implies approval.",
+      "verify_via": "unit",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A50",
+      "statement": "Meaning-preserving page-spec amendments rerun Flow 04 validation and refresh the whole-deck page-spec lock, while factual, data, material, narrative, order, or budget changes return to Flow 04.",
+      "verify_via": "e2e",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A51",
+      "statement": "Every blocking layout Issue must be resolved and accepted-with-warning cannot satisfy calibration, page readiness, whole-deck approval, or layout locking.",
+      "verify_via": "redteam",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A52",
+      "statement": "A failed page preserves successful page progress, records failure and retry state, and resume processes only missing, failed, stale, or invalidated pages.",
+      "verify_via": "unit",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A53",
+      "statement": "Provider-unavailable placeholders remain visibly incomplete and cannot satisfy the three-page calibration, whole-deck approval, or layout-lock.json.",
+      "verify_via": "redteam",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A54",
+      "statement": "layout-lock.json reproducibly binds upstream locks, calibration, page order, tool versions, diagnostics, selected versions, layers, recipes, assets, datasets, geometry, Provider metadata, repair history, flattened previews, zero-Issue state, and explicit approval.",
+      "verify_via": "e2e",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A55",
+      "statement": "Style and shared-system changes invalidate calibration and all pages, while page-spec, asset, dataset, permission, layer, recipe, renderer, annotation, and Issue changes invalidate only dependent pages unless order or narrative changes.",
+      "verify_via": "unit",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A56",
+      "statement": "Flow 06 rejects missing, stale, failed, placeholder-backed, Issue-bearing, or Hash-mismatched research, requirements, style, material, narrative, page-spec, layout, layer, recipe, preview, dataset, asset, or permission inputs.",
+      "verify_via": "redteam",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A57",
+      "statement": "render-mode-plan.json assigns every page a justified visual-layer or eligible full-slide mode with exact-content risk, deterministic overlays, references, recipe, preserved/editable regions, validation profile, and dependency hashes.",
+      "verify_via": "unit",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A58",
+      "statement": "Final visual-layer pages preserve exact copy, data, charts, Logos, citations, and approved assets deterministically, while full-slide remains restricted to eligible low-text pages and may receive deterministic overlays.",
+      "verify_via": "redteam",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A59",
+      "statement": "Highest-quality generation preserves approved region structure, geometry, safe areas, hierarchy, focal relationships, and asset placement, and creates a blocking layout-drift Issue outside recorded tolerances.",
+      "verify_via": "e2e",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A60",
+      "statement": "The cover, representative-content page, and most-complex page each reach zero-Issue ready state with a selected version before explicit batch approval writes final-calibration-approval.json and unlocks remaining pages.",
+      "verify_via": "e2e",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A61",
+      "statement": "Final calibration locks Provider, model, Profile, relevant parameters, reference policy, render-mode-plan hash, observed dimensions, and tool versions, and any configuration change forces a complete three-page recalibration.",
+      "verify_via": "redteam",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A62",
+      "statement": "Every selected version preserves Provider-native output, labels only decoded 3840x2160 output as NATIVE_4K, creates a separate deterministic UPSCALED_4K derivative when needed, and repairs from native rather than upscaled files.",
+      "verify_via": "unit",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A63",
+      "statement": "Per-page final request hashes cover upstream locks, page specification, selected layout version and recipe, render mode, Provider configuration, references, assets, datasets, permissions, prompts, exact-content inputs, and tool versions.",
+      "verify_via": "unit",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A64",
+      "statement": "Deterministic final-image validation checks exact content, data lineage, Logos, citations, assets, permissions, locks, files, dimensions, requests, versions, hashes, and native/standard-4K provenance.",
+      "verify_via": "redteam",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A65",
+      "statement": "Visual final-image validation checks layout drift, blur, noise, banding, pseudo-text, malformed important content, crop, safe areas, layer integration, page style, and whole-deck continuity.",
+      "verify_via": "sensory",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A66",
+      "statement": "Every blocking final-image Issue must be resolved and accepted-with-warning cannot satisfy page readiness, calibration, whole-deck approval, or final image locking.",
+      "verify_via": "redteam",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A67",
+      "statement": "The first Issue-directed repair runs automatically, a second repair requires user approval after scope, cost, and drift risk are shown, two unresolved rounds stop processing, and Provider transport retries remain separate.",
+      "verify_via": "e2e",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A68",
+      "statement": "Initial and repaired final versions remain immutable and retain native and standard images, diffs, Issues, Suggestions, diagnostics, operations, cost, time, retries, and all input and output hashes.",
+      "verify_via": "unit",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A69",
+      "statement": "Meaning-preserving final-image amendments refresh Flow 04 page-spec and Flow 05 layout validation and only dependent pages, while substantive fact, data, asset, material, narrative, order, structure, timing, or budget changes return to Flow 04 and Flow 05.",
+      "verify_via": "e2e",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A70",
+      "statement": "Failed final pages preserve successful progress and record stage, category, retryability, transport attempts, repair round, last valid version, request hash, and next action, while resume processes only missing, failed, stale, invalidated, changed, or mismatched pages.",
+      "verify_via": "unit",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A71",
+      "statement": "Provider-unavailable final placeholders cannot become ready, satisfy calibration, or enter final-image-lock.json, and switching Provider or model requires recalibration.",
+      "verify_via": "redteam",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A72",
+      "statement": "The localhost Flow 06 review exposes gallery, filmstrip, presentation, native zoom, low/high comparison, version difference, annotation, status, 4K provenance, cost, time, Issues, Suggestions, repair history, and only versioned allowlisted mutations.",
+      "verify_via": "sensory",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A73",
+      "statement": "Budget-aware final generation records estimates and actuals, pauses on projected overrun, pricing change, abnormal repair cost, or unreliable estimates, never switches models merely for speed, and writes final-image-lock.json only after zero-Issue whole-deck approval with complete provenance.",
+      "verify_via": "e2e",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A74",
+      "statement": "Flow 07 migrates ningzimu/image-to-editable-ppt-skill at pinned commit fb869763127fd31ba7288d905671ffc4ea542f60 into skills/ppt-slide with MIT license and source provenance while rejecting general image, PDF, or scanned-PPT routing.",
+      "verify_via": "static",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A75",
+      "statement": "ppt-slide satisfies Yao Governed Skill IR, compiler, trigger and output evaluation, Atlas, conformance, trust, package/install, upgrade, drift, waiver, and Review Studio gates without fabricated evidence.",
+      "verify_via": "static",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A76",
+      "statement": "Flow 07 rejects missing, stale, unapproved, Issue-bearing, placeholder-backed, or Hash-mismatched page-spec, layout, final-image, page, layer, asset, dataset, permission, font, or provenance inputs.",
+      "verify_via": "redteam",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A77",
+      "statement": "The PPT Agent prepare adapter uses structured content and data before layout geometry and selected final images, produces native editppt run artifacts without a duplicate page ledger, and keeps OCR limited to validation or missing evidence.",
+      "verify_via": "unit",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A78",
+      "statement": "Flow 07 preserves editppt prepare, run next, dispatch or local claim, record, and finalize state transitions, active leases, page-local ownership, partial progress, reset guards, and targeted resume.",
+      "verify_via": "e2e",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A79",
+      "statement": "Every page manifest independently rebuilds page.pptx and preview.png, and page record rejects missing positioned coordinates, non-passing validation, custom-code-only builds, exact-content drift, missing provenance, or false full-slide editability.",
+      "verify_via": "redteam",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A80",
+      "statement": "Approved text, simple shapes, supported tables, data-backed charts, formulas, and notes are native editable PowerPoint objects, while allowed complex visuals remain independent positioned and provenance-backed bitmap objects.",
+      "verify_via": "e2e",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A81",
+      "statement": "The migrated ppt-slide runtime has no independent image backend, never reads ~/.codex/auth.json or ~/.editppt/config.yaml, and routes missing required visual assets to Flow 05 or Flow 06 instead of generating approximations.",
+      "verify_via": "redteam",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A82",
+      "statement": "Flow 07 deterministic and visual validation checks exact content and data, object structure, geometry, fonts, assets, permissions, provenance, notes, page order, Manifest rebuild, PPTX integrity, false flattening, visual fidelity, and whole-deck continuity.",
+      "verify_via": "unit",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A83",
+      "statement": "Every blocking editable-PPT Issue is resolved and accepted-with-warning cannot satisfy page record, deck finalization, review approval, or editable-ppt-lock.json.",
+      "verify_via": "redteam",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A84",
+      "statement": "Flow 07 preserves successful page records across partial failure, resumes only missing, failed, stale, invalidated, changed, or request-Hash-mismatched pages, and routes upstream changes to the owning Flow 04, Flow 05, or Flow 06 boundary.",
+      "verify_via": "unit",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A85",
+      "statement": "The user reviews source versus reconstructed pages and object inventories, and explicit zero-Issue whole-deck approval writes editable-ppt-lock.json with source, tool, upstream, page artifact, object inventory, font, final deck, validation, and approval hashes.",
+      "verify_via": "e2e",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A86",
+      "statement": "Flow 08 rejects missing, stale, unapproved, Issue-bearing, file-missing, path-escaping, or Hash-mismatched editable-ppt-lock.json, canonical PPTX, reconstructed preview, notes, or explicitly requested optional-format inputs.",
+      "verify_via": "redteam",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A87",
+      "statement": "The standard-professional package contains the exact approved editable PPTX, local reconstructed-page HTML preview, approved speaker notes, machine and human validation summaries, delivery-manifest.json, and explicit delivery-lock.json, while PDF and 4K are request-only.",
+      "verify_via": "e2e",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A88",
+      "statement": "The delivered PPTX is byte-for-byte identical to the Flow 07 approved PPTX and is never rebuilt, mutated, or replaced by an SVG-embedded, image-backed, HTML-derived, JSON-derived, or Manifest-derived deck.",
+      "verify_via": "redteam",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A89",
+      "statement": "The HTML preview uses Flow 07 reconstructed previews, provides gallery, scroll, presentation, keyboard, fullscreen, notes, desktop, mobile, and reduced-motion behavior, and contains only escaped local assets with no tracking or remote dependency.",
+      "verify_via": "sensory",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A90",
+      "statement": "speaker-notes.md preserves the approved page order and PPTX notes mapping without image inference, legacy outline fallback, rewriting, invented talking points, credentials, private paths, or internal diagnostics.",
+      "verify_via": "unit",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A91",
+      "statement": "Requested PDF is exported from the exact editable PPTX with converter, version, platform, input and output hashes, page count, dimensions, warnings, and validation, while image-assembled PDF is rejected.",
+      "verify_via": "e2e",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A92",
+      "statement": "Requested standard-4K packaging copies only final-image-lock selected page files and preserves stable page ids, order, hashes, dimensions, NATIVE_4K or UPSCALED_4K truth, native source, Provider provenance, and deterministic upscaling lineage.",
+      "verify_via": "unit",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A93",
+      "statement": "The default package excludes research copies, private material snapshots, Provider prompts or responses, internal logs, temporary files, caches, review tokens, credentials, and unrelated Run artifacts, and source archives require separate explicit review.",
+      "verify_via": "redteam",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A94",
+      "statement": "The replacement deliver-deck runtime stages the complete package in a temporary sibling, validates every mandatory and requested optional output, writes the Manifest, atomically replaces output, verifies final hashes, and preserves the previous valid package on failure.",
+      "verify_via": "unit",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A95",
+      "statement": "Legacy slide SVG inputs, per-slide or holistic SVG review files, accepted_with_warning, SVG-embedded PPTX construction, legacy outline note inference, and caller-cwd delivery resources are absent from Flow 08.",
+      "verify_via": "static",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A96",
+      "statement": "Every requested delivery Issue is resolved; unavailable unrequested optional formats remain Suggestions, while unavailable explicitly requested formats block delivery readiness and accepted-with-warning cannot satisfy the gate.",
+      "verify_via": "redteam",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A97",
+      "statement": "delivery-manifest.json records technical request, upstream, version, file inventory, hash, mapping, optional-format lineage, validation, staging, rollback, Issue, Suggestion, and readiness facts without inferring approval.",
+      "verify_via": "unit",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A98",
+      "statement": "After technical readiness, explicit user acceptance writes delivery-lock.json binding the request, Manifest, upstream, accepted-file, requested-format, zero-Issue, time, and package hashes, and the complete workflow is not claimed before this lock.",
+      "verify_via": "e2e",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A99",
+      "statement": "Flow 08 preserves valid outputs across partial failure, resumes only missing, failed, stale, invalidated, or request-changed steps, invalidates acceptance on Manifest change, and rejects traversal, symlink escape, unmanaged overwrite, secrets, private paths, undeclared output, and remote preview dependencies.",
+      "verify_via": "redteam",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A100",
+      "statement": "Flow 09 uses committed release-request.json as the only RC trigger, binds one exact clean source SHA and complete release policy, starts Codex releases at v2.0.0, requires an RC for every version, and rejects ordinary main merges, reused ids, tags, or versions.",
+      "verify_via": "redteam",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A101",
+      "statement": "The 80-server CI service is the only remote release actor for tags, GitHub Prereleases and Releases, attachments, RC and stable refs, and emergency rollback, while credentials remain in a least-privilege Secret Store and never enter artifacts or logs.",
+      "verify_via": "static",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A102",
+      "statement": "Every release candidate uses an exact clean checkout and passes the complete required SpecNav, OpenSpec, Codex, Yao, static, unit, red-team, deterministic E2E, sensory, package/install, upgrade, drift, clean-migration, and package-relative execution gates without warning acceptance.",
+      "verify_via": "e2e",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A103",
+      "statement": "Every RC and formal Release includes a plugin archive, SHA256SUMS, release Manifest, SBOM, source and builder provenance, validation, installation and Canary reports, Changelog, migration guide, limitations, and rollback target with matching hashes.",
+      "verify_via": "unit",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A104",
+      "statement": "RC publication stops for explicit approval of the exact version, source, archive hash, gate results, missing evidence, Provider budget, Canary fixture, risks, refs, rollback target, and external writes before CI creates the RC tag, Prerelease, attachments, ref, and receipt.",
+      "verify_via": "e2e",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A105",
+      "statement": "Every RC runs one complete real Provider-backed fixed public non-sensitive standard Deck through Flow 01 to Flow 08, covering style, layout, final images, native and standard 4K, editable reconstruction, notes, representative page types, standard delivery, and every lock.",
+      "verify_via": "e2e",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A106",
+      "statement": "Canary calls, costs, dimensions, Provider, model, Profile, retries, repairs, outputs, Issues, Suggestions, time, and locks are recorded, while budget, timeout, pricing, Provider, model, Profile, or contract drift blocks promotion without model switching, quality reduction, mock substitution, or old-receipt reuse.",
+      "verify_via": "redteam",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A107",
+      "statement": "RC promotion requires passing install receipts from both a clean 80-server environment and a clean macOS Codex environment, each bound to the exact RC archive hash and marketplace ref.",
+      "verify_via": "e2e",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A108",
+      "statement": "The macOS receipt proves exact-ref installation, a new Codex task, natural-language PPT routing, bundled Skill discovery, package-relative execution outside the source checkout, the complete real Canary, uninstall, and clean reinstall.",
+      "verify_via": "e2e",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A109",
+      "statement": "Formal promotion requires a second explicit approval bound to both install receipts, the complete passing Canary, zero Issues, unchanged candidate inputs, and a valid promotion diff; RC publication approval cannot substitute for it.",
+      "verify_via": "redteam",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A110",
+      "statement": "RC-to-final promotion permits only allowlisted version fields, generated version indexes, and Changelog headings or dates while Skills, scripts, prompts, templates, assets, tests, schemas, dependencies, and runtime behavior remain hash-identical; any broader change requires a new RC.",
+      "verify_via": "unit",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A111",
+      "statement": "After formal approval CI reruns every gate, creates the immutable formal tag and GitHub Release, uploads the complete package, verifies installation from the formal tag, promotes release/stable, verifies stable resolves to the exact formal package, and writes matching receipts.",
+      "verify_via": "e2e",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A112",
+      "statement": "main, the RC ref, immutable version tags, and release/stable remain separate, and unreleased main commits or RC-only commits cannot reach normal stable installation or upgrade.",
+      "verify_via": "redteam",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A113",
+      "statement": "Claude 1.x to Codex 2.x uses clean installation, detects and disables conflicting old runtime entrypoints, requires a new Codex task, preserves historical Runs without rewriting them, and resumes only Runs satisfying current lock contracts.",
+      "verify_via": "e2e",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A114",
+      "statement": "Emergency rollback requires a request, explicit approval, last-known-good verification, CI-controlled stable ref movement, post-rollback install receipt, and a later forward Patch RC while preserving every bad tag, Release, Manifest, checksum, and receipt.",
+      "verify_via": "redteam",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A115",
+      "statement": "Flow 09 preserves immutable completed evidence, resumes only safe incomplete or invalidated steps, and invalidates dependent approvals on request, source, version, package, schema, tool, dependency, fixture, Provider, budget, receipt, promotion, Release, or stable-ref drift.",
+      "verify_via": "unit",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A116",
+      "statement": "release-lock.json binds the release request, both approvals, source, version, RC, tags, GitHub Release, refs, archive, checksums, SBOM, Manifest, reports, 80-server and macOS receipts, Canary inputs, calls, costs, outputs and locks, stable resolution, rollback state, zero Issues, and final approval.",
+      "verify_via": "unit",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A117",
+      "statement": "The plugin release is not claimed complete before formal publication, exact-tag and stable installation verification, complete real Canary evidence, zero Issues, second user approval, and a valid release-lock.json.",
+      "verify_via": "redteam",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A118",
+      "statement": "Each release verifies the current official Codex plugin, marketplace, installation, ref, and new-task discovery contract and blocks on documentation drift rather than guessing compatibility.",
+      "verify_via": "facticity",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A119",
+      "statement": "Flow 10 starts from a valid formal release-lock and current exact stable package, binds version, tag, source SHA and receipt hashes, and remains separate from each user's Flow 01-through-08 deck Run.",
+      "verify_via": "unit",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A120",
+      "statement": "All release types use the same versioned global stability policy; changing policy, package, fixture or Provider inputs invalidates dependent stability evidence rather than lowering thresholds to pass.",
+      "verify_via": "unit",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A121",
+      "statement": "Stability requires three consecutive complete real Provider-backed fixed standard-Deck Flow 01-through-08 batches with current 80-server and macOS installation receipts, at least 24 hours between batch starts, complete locks, and no unresolved blocking or severe incident.",
+      "verify_via": "e2e",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A122",
+      "statement": "Failed or incomplete batches and blocking or severe incidents reset the pass counter; skipped checks, missing or duplicate receipts, stale inputs, and insufficient samples cannot count as passing.",
+      "verify_via": "redteam",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A123",
+      "statement": "Every observation batch preserves attempts, error, timeout, retry, repair, call, cost, duration and output evidence within existing approved release limits; budget exhaustion pauses and does not permit unbounded retries or paid calls.",
+      "verify_via": "unit",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A124",
+      "statement": "Only controlled Canary and voluntarily submitted redacted feedback inform observation; no default user telemetry exists and no population success rate is inferred from Canary success or absence of feedback.",
+      "verify_via": "redteam",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A125",
+      "statement": "Both the default local user-reviewed feedback package and GitHub Issue template enter one normalized issue register with source, version, commit, Run, Flow, environment, reproduction, evidence, severity, owner and disposition; unknown fields remain explicit.",
+      "verify_via": "e2e",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A126",
+      "statement": "Feedback submission remains user-initiated and excludes PPT source content, images, complete logs, private paths and credentials by default; deduplication preserves original local and GitHub references without fabricating missing evidence.",
+      "verify_via": "redteam",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A127",
+      "statement": "Blocking or severe incidents freeze new promotion but cannot automatically pause or move stable, roll back or publish a Patch; only the existing 80-server CI executes remote release actions named in a current human-approved incident plan.",
+      "verify_via": "redteam",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A128",
+      "statement": "One versioned incident plan may cover pause, exact rollback target, Patch preparation, affected-flow rechecks and restoration; material revisions invalidate approval and executed actions retain matching receipts.",
+      "verify_via": "unit",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A129",
+      "statement": "Incident approval cannot substitute for Flow 09's committed release request, exact-candidate RC publication approval or separate final-evidence promotion approval; a Patch repeats those release gates.",
+      "verify_via": "redteam",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A130",
+      "statement": "Approved repair or rollback triggers affected-flow reverification and fresh three-batch observation of the verified release; a new package cannot inherit an earlier version's successful count or rewrite bad-release history.",
+      "verify_via": "e2e",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A131",
+      "statement": "Maintained status requires complete stable observation, current verified stable resolution and no unresolved serious incident; normal issues and suggestions may transfer only with owner, evidence, disposition and successor change references.",
+      "verify_via": "unit",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A132",
+      "statement": "The local operations and archive review exposes batch evidence, cost, open incidents, approved actions, stable target and issue transfers, with readable responsive presentation and no browser-state approval authority.",
+      "verify_via": "sensory",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A133",
+      "statement": "Archive preparation rejects missing hashes, stale stable resolution, action-required incidents, hidden serious debt and unsupported issue transfers; archive-lock completion requires actual owning SpecNav closure and approval evidence.",
+      "verify_via": "redteam",
+      "status": "failing",
+      "evidence_ref": null
+    },
+    {
+      "id": "A134",
+      "statement": "archive-lock.json binds change, final version, stable ref, observation, policy, approvals, closure receipt, lock and receipt hashes, issue transfers and successor changes; drift invalidates pending archive readiness and future work preserves archived facts.",
+      "verify_via": "unit",
+      "status": "failing",
+      "evidence_ref": null
+    }
+  ]
+}

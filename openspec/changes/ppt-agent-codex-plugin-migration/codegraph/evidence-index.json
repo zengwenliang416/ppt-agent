@@ -1,0 +1,11 @@
+{
+  "schema": "specnav.codegraph.evidence_index.v1",
+  "generated_at": "2026-09-05T06:17:47.023Z",
+  "active_change": "ppt-agent-codex-plugin-migration",
+  "source_raw": "openspec/changes/ppt-agent-codex-plugin-migration/codegraph/evidence.jsonl",
+  "by_claim": {},
+  "by_stage": {},
+  "blockers": [],
+  "raw_exists": false,
+  "record_count": 0
+}

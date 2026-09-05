@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "change_id": "ppt-agent-codex-plugin-migration",
+  "stage": "development",
+  "allowed_roots": [
+    "src"
+  ],
+  "denied_roots": [
+    ".git",
+    "node_modules",
+    "dist",
+    "coverage"
+  ],
+  "requires_review_on": [
+    "package.json",
+    "database",
+    "migrations"
+  ],
+  "allowed_operations": {
+    "create": true,
+    "modify": true,
+    "delete": false,
+    "rename": false
+  },
+  "prototype_sources": [
+    "openspec/changes/ppt-agent-codex-plugin-migration/prototype/artifact/index.html"
+  ],
+  "expires_when": "verification_started"
+}

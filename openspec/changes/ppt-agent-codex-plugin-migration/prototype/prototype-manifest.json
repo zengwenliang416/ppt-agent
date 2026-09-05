@@ -1,0 +1,58 @@
+{
+  "schema": "specnav.prototype.manifest.v1",
+  "version": "1",
+  "type": "component-seam",
+  "entry": "component/component-map.md",
+  "mock_strategy": "static component contracts derived from approved requirements and current repository files",
+  "touches_real_data": false,
+  "may_promote": false,
+  "promotion_requirement": "requires verifier-report.json, explicit user approval, and prototype handoff",
+  "visual_context": {
+    "required_for_ui_html": true,
+    "inventory": "visual-inventory.json",
+    "project_shell_required": true,
+    "generic_shell_allowed": false
+  },
+  "dependencies": [],
+  "referenced_foundation_specs": [
+    "ui-design",
+    "system-architecture",
+    "frontend-backend-data-flow",
+    "component-architecture"
+  ],
+  "referenced_requirements": [
+    "requirements.md",
+    "requirements/flow-01-request-entry-and-imagegen.md",
+    "requirements/flow-02-requirements-research-and-evidence-lock.md",
+    "requirements/flow-03-material-curation-and-content-pack.md",
+    "requirements/flow-04-narrative-fishbone-and-page-spec-lock.md",
+    "requirements/flow-05-hybrid-layout-preview-and-layout-lock.md",
+    "requirements/flow-06-highest-quality-page-images-and-final-image-lock.md",
+    "requirements/flow-07-editable-ppt-reconstruction-and-lock.md",
+    "requirements/flow-08-final-delivery-package-and-lock.md",
+    "requirements/flow-09-ci-release-install-verification-and-lock.md",
+    "requirements/flow-10-post-release-operations-and-archive.md",
+    "acceptance.md",
+    "spec-map.json",
+    "component-impact-map.json"
+  ],
+  "ui_capabilities": {
+    "theme": {
+      "support": "light-only",
+      "modes": [
+        "light"
+      ],
+      "toggle_in_prototype": false,
+      "source": "openspec/specs/ui-design/design.md#Theme & Internationalization"
+    },
+    "i18n": {
+      "enabled": false,
+      "locales": [
+        "none"
+      ],
+      "default_locale": "none",
+      "locale_switch_in_prototype": false,
+      "source": "openspec/specs/ui-design/design.md#Theme & Internationalization"
+    }
+  }
+}

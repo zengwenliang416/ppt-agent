@@ -1,0 +1,6 @@
+{
+  "schema": "specnav.codegraph.drift.v1",
+  "active_change": "ppt-agent-codex-plugin-migration",
+  "drift": [],
+  "blockers": []
+}
