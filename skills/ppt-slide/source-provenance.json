@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "source_repository": "https://github.com/ningzimu/image-to-editable-ppt-skill",
+  "pinned_source_commit": "fb869763127fd31ba7288d905671ffc4ea542f60",
+  "license": "MIT",
+  "migration_date": "2026-09-19",
+  "adapted_at": "2026-09-23",
+  "target": "skills/ppt-slide",
+  "allowed_write_root": "skills/ppt-slide",
+  "authoring_method": "yao-meta-skill",
+  "mode": "Governed",
+  "command_policy": "local-only runtime; no image backend, global auth/config, or remote OCR",
+  "rollback_boundary": "preserve upstream locks and existing runs",
+  "changes": [
+    "Restrict public preparation to PPT Agent inputs and require Flow 06 v2 final composition validation",
+    "Reuse upstream page job schema, retain stable IDs, atomically publish internal prepared runs",
+    "Remove generation, config, remote OCR and generic conversion modules and routes",
+    "Retain manifest build/validation; strengthen dispatch, record and finalization checks"
+  ],
+  "production_ready": false
+}

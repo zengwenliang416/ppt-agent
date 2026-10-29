@@ -1,0 +1,16 @@
+{
+  "recommended_threshold": 0.65,
+  "should_trigger": [
+    {"text": "Flow 07：把已锁定页面重建为可编辑 PowerPoint", "family": "locked-workflow"},
+    {"text": "final-image-lock.json 已验证，继续对象级重建", "family": "resume"}
+  ],
+  "should_not_trigger": [
+    {"text": "把扫描 PDF 转为可编辑 PPT", "family": "generic-conversion"},
+    {"text": "帮我从零做一个 PPT", "family": "new-deck"}
+  ],
+  "near_neighbor": [
+    {"text": "PPT Agent 生成最高画质图片", "family": "ppt-imagegen"},
+    {"text": "PPT Agent 修改叙事鱼骨图", "family": "ppt-content"},
+    {"text": "Flow 07 当前进度如何", "family": "status-only"}
+  ]
+}

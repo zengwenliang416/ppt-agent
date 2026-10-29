@@ -1,0 +1,26 @@
+interface:
+  display_name: "PPT Slide"
+  short_description: "Rebuild locked PPT Agent pages into object-level editable PPTX"
+  default_prompt: "Use $ppt-slide after final-image-lock.json is valid to reconstruct an object-level editable PowerPoint."
+compatibility:
+  canonical_format: "agent-skills"
+  adapter_targets:
+    - "openai"
+    - "claude"
+    - "generic"
+    - "vscode"
+  activation:
+    mode: "manual"
+    paths: []
+  execution:
+    context: "inline"
+    shell: "bash"
+  trust:
+    source_tier: "local"
+    remote_inline_execution: "forbid"
+    remote_metadata_policy: "allow-metadata-only"
+  degradation:
+    openai: "metadata-adapter"
+    claude: "neutral-source-plus-adapter"
+    generic: "neutral-source"
+    vscode: "agent-skills-source-with-vscode-notes"

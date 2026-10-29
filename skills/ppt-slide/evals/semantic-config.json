@@ -1,0 +1,11 @@
+{
+  "positive_concepts": {
+    "locked-flow": {"weight": 1, "phrases": ["Flow 07", "final-image-lock.json", "已锁定页面"]},
+    "object-reconstruction": {"weight": 1, "phrases": ["可编辑", "对象级重建", "重建为"]}
+  },
+  "negative_concepts": {
+    "generic-conversion": {"weight": 1, "exclusive": true, "phrases": ["扫描 PDF", "扫描 PPT", "从零"]},
+    "other-flow": {"weight": 1, "exclusive": true, "phrases": ["生成最高画质图片", "叙事鱼骨图"]}
+  },
+  "fallback_positive_concepts": ["locked-flow", "object-reconstruction"]
+}

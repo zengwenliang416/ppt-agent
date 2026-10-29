@@ -1,0 +1,69 @@
+{
+  "schema_version": "2.0.0",
+  "name": "ppt-slide",
+  "title": "PPT Slide",
+  "job_to_be_done": "PPT Agent Flow 07：在 final-image-lock.json 有效后，把批准的页面规格、图层、素材和最高画质图片重建为对象级可编辑 PowerPoint。普通图片/PDF/扫描 PPT 转换不使用此 Skill。",
+  "trigger_surface": {
+    "description": "PPT Agent Flow 07：在 final-image-lock.json 有效后，把批准的页面规格、图层、素材和最高画质图片重建为对象级可编辑 PowerPoint。普通图片/PDF/扫描 PPT 转换不使用此 Skill。",
+    "should_trigger": [
+      "PPT Agent Flow 07：在 final-image-lock.json 有效后，把批准的页面规格、图层、素材和最高画质图片重建为对象级可编辑 PowerPoint。普通图片/PDF/扫描 PPT 转换不使用此 Skill。"
+    ],
+    "should_not_trigger": [],
+    "edge_cases": []
+  },
+  "workflow": {
+    "steps": [
+      "Understand the request.",
+      "Execute the main task.",
+      "Validate the result."
+    ],
+    "decision_points": [],
+    "failure_modes": []
+  },
+  "resources": {
+    "references": [
+      "references/cli-helper.md",
+      "references/deck-lock.md",
+      "references/manifest-schema.md",
+      "references/page-decision-tree.md",
+      "references/ppt-agent-adapter.md",
+      "references/visual-review.md"
+    ],
+    "scripts": [
+      "scripts/build-page-worker-prompt.py",
+      "scripts/prepare-ppt-agent-run.py"
+    ],
+    "assets": [],
+    "reports": [
+      "reports/output_quality_scorecard.md"
+    ]
+  },
+  "eval_plan": {
+    "trigger": [
+      "evals/semantic-config.json",
+      "evals/trigger-cases.json"
+    ],
+    "output": [],
+    "adversarial": [],
+    "baseline": "without_skill"
+  },
+  "risk": {
+    "output_risk": "low",
+    "execution_risk": "medium",
+    "trust_boundary": "external"
+  },
+  "governance": {
+    "owner": "PPT Agent maintainer",
+    "maturity": "governed",
+    "review_cadence": "per-release",
+    "review_due": ""
+  },
+  "targets": [
+    "openai"
+  ],
+  "source_files": [
+    "SKILL.md",
+    "manifest.json",
+    "agents/interface.yaml"
+  ]
+}
