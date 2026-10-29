@@ -1,0 +1,44 @@
+{
+  "job": "Generate approved PPT style candidates and page images under evidence-backed gates",
+  "real_inputs": [],
+  "primary_output": "Local image outputs, request hashes and truthful native/4K provenance",
+  "description": "PPT Agent 内部图像工作流：低成本风格选择、锁定页面的布局预览与最高画质图像生成；不处理普通图片创作或可编辑 PPT 重建。",
+  "exclusions": [
+    "Generic image requests and editable PowerPoint reconstruction"
+  ],
+  "constraints": [
+    "No credentials in artifacts; no phase approval from file existence; highest quality after calibration"
+  ],
+  "standards": [],
+  "correction": "",
+  "user_references": [],
+  "skill_name": "",
+  "assumptions": [
+    {
+      "slot": "real_inputs",
+      "value": "使用与已确认任务直接相关的用户材料作为输入。",
+      "source": "inferred-default",
+      "reason": "Non-core information is missing and does not change the current package boundary.",
+      "confidence": "medium"
+    },
+    {
+      "slot": "standards",
+      "value": "用户没有补充额外质量标准，先以已声明的输出契约作为评测目标。",
+      "source": "inferred-default",
+      "reason": "Non-core information is missing and does not change the current package boundary.",
+      "confidence": "medium"
+    }
+  ],
+  "clarification_state": {
+    "decision": "proceed",
+    "rounds_used": 0,
+    "max_rounds": 2,
+    "asked_ambiguities": [],
+    "resolved_ambiguities": [],
+    "correction_pending": false,
+    "blocking_ambiguities": [],
+    "stop_reason": "non-core-only",
+    "inference_quality": "medium"
+  },
+  "language": "zh-CN"
+}

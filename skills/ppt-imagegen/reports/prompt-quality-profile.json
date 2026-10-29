@@ -1,0 +1,140 @@
+{
+  "skill_name": "ppt-imagegen",
+  "relevance": "prompt-heavy",
+  "primary_task_family": {
+    "key": "prompt_engineering",
+    "label": "Prompt engineering",
+    "matched_keywords": [
+      "prompt",
+      "role",
+      "format"
+    ]
+  },
+  "task_families": [
+    {
+      "key": "prompt_engineering",
+      "label": "Prompt engineering",
+      "score": 3,
+      "matched_keywords": [
+        "prompt",
+        "role",
+        "format"
+      ],
+      "role_guidance": "Use a prompt engineer role only when role design materially improves execution.",
+      "task_guidance": "Map Role, Task, and Format into skill behavior rather than copying a large prompt template.",
+      "format_guidance": "Return a compact prompt contract plus tests, quality matrix, and usage notes."
+    },
+    {
+      "key": "creative_generation",
+      "label": "Creative generation",
+      "score": 2,
+      "matched_keywords": [
+        "copy",
+        "content"
+      ],
+      "role_guidance": "Use a taste-aware creator role with clear audience, tone, and originality boundaries.",
+      "task_guidance": "Generate variants, explain selection logic, and preserve the user's distinctive constraints.",
+      "format_guidance": "Return options with rationale, selection criteria, and refinement paths."
+    },
+    {
+      "key": "execution_operation",
+      "label": "Execution operation",
+      "score": 2,
+      "matched_keywords": [
+        "workflow",
+        "execute"
+      ],
+      "role_guidance": "Use an operator role with explicit boundaries, inputs, outputs, and failure handling.",
+      "task_guidance": "Convert the job into ordered steps with validation checks and stop conditions.",
+      "format_guidance": "Return a runbook-like handoff with commands, checks, owners, and next actions when relevant."
+    },
+    {
+      "key": "teaching_guidance",
+      "label": "Teaching guidance",
+      "score": 1,
+      "matched_keywords": [
+        "tutorial"
+      ],
+      "role_guidance": "Use a teacher role that adapts to learner level and avoids overloading the first pass.",
+      "task_guidance": "Explain through progressive steps, examples, and visible success checks.",
+      "format_guidance": "Return learner-facing sections, worked examples, checkpoints, and common mistakes."
+    }
+  ],
+  "complexity": {
+    "band": "expert",
+    "score": 8,
+    "reason": "multiple task families plus governance, evaluation, or expert-level constraints"
+  },
+  "need_model": {
+    "explicit_need": "Generate approved PPT style candidates and page images under evidence-backed gates",
+    "implicit_need": "The reusable skill needs a stable role, task, and output contract rather than a one-off prompt.",
+    "scenario": "not yet explicit",
+    "user_level": "infer from examples and standards; ask only if it changes output depth",
+    "success_standard": "Local image outputs, request hashes and truthful native/4K provenance"
+  },
+  "rtf_to_skill": {
+    "role": "Use a prompt engineer role only when role design materially improves execution.",
+    "task": "Map Role, Task, and Format into skill behavior rather than copying a large prompt template.",
+    "format": "Return a compact prompt contract plus tests, quality matrix, and usage notes."
+  },
+  "quality_matrix": [
+    {
+      "key": "completeness",
+      "label": "Completeness",
+      "score": 75,
+      "matched_signals": [
+        "output",
+        "example"
+      ],
+      "repair": "Name missing inputs, outputs, constraints, or success standards before deepening the package."
+    },
+    {
+      "key": "clarity",
+      "label": "Clarity",
+      "score": 90,
+      "matched_signals": [
+        "clear",
+        "specific"
+      ],
+      "repair": "Replace broad verbs with observable actions and define what done means."
+    },
+    {
+      "key": "consistency",
+      "label": "Consistency",
+      "score": 85,
+      "matched_signals": [
+        "boundary"
+      ],
+      "repair": "Check that role, task, format, exclusions, and examples do not contradict each other."
+    },
+    {
+      "key": "practicality",
+      "label": "Practicality",
+      "score": 95,
+      "matched_signals": [
+        "execute",
+        "use",
+        "workflow"
+      ],
+      "repair": "Add runnable steps, examples, or verification cues instead of abstract advice."
+    },
+    {
+      "key": "specificity",
+      "label": "Specificity",
+      "score": 85,
+      "matched_signals": [
+        "风格"
+      ],
+      "repair": "Anchor wording in the user's audience, domain nouns, and target outcome."
+    }
+  ],
+  "overall_quality_score": 86.0,
+  "self_repair_checks": [
+    "Check explicit need, implicit need, scenario, user level, and success standard before deepening.",
+    "Map Role, Task, and Format into skill behavior, not decorative prompt labels.",
+    "Ask one focused clarification only when missing information changes the package boundary.",
+    "Add tests or examples for prompt-heavy behavior before treating it as reusable.",
+    "Keep prompt methodology in references and reports instead of bloating SKILL.md."
+  ],
+  "reviewer_note": "Use this profile when the package depends on prompt behavior, role design, output contracts, or conversation quality."
+}

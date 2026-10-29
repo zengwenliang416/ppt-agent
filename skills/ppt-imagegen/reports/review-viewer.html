@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ppt Imagegen Review Viewer</title>
+  <style>
+:root {
+  --text: #111111;
+  --muted: #666666;
+  --line: #e8e8e8;
+  --soft: #f6f6f4;
+  --white: #ffffff;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--white);
+  color: var(--text);
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  line-height: 1.6;
+}
+.page {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 48px 32px 72px;
+}
+.hero {
+  padding-bottom: 28px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 28px;
+}
+h1, h2, h3 {
+  margin: 0 0 12px;
+  letter-spacing: -0.02em;
+  font-weight: 600;
+}
+h1 { font-size: 40px; line-height: 1.08; }
+h2 { font-size: 22px; margin-top: 34px; }
+h3 { font-size: 16px; }
+p, li, span { font-size: 15px; }
+.lede {
+  max-width: 860px;
+  font-size: 18px;
+  color: var(--muted);
+  margin: 0 0 18px;
+}
+.meta {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+.meta span {
+  border: 1px solid var(--line);
+  padding: 6px 10px;
+  background: var(--soft);
+}
+.arch-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+.arch-step, .panel, .direction-card, .baseline-box {
+  border: 1px solid var(--line);
+  background: var(--white);
+}
+.arch-step {
+  padding: 14px;
+  min-height: 132px;
+}
+.step-label {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+.step-detail {
+  font-size: 14px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: 1.1fr 0.9fr;
+  gap: 18px;
+  margin-top: 16px;
+}
+.panel {
+  padding: 18px;
+}
+.panel ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.direction-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+.variant-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+.direction-card {
+  padding: 18px;
+}
+.direction-card ul {
+  margin: 12px 0;
+  padding-left: 18px;
+}
+.minor {
+  color: var(--muted);
+  font-size: 13px;
+}
+.variant-card {
+  border: 1px solid var(--line);
+  background: var(--white);
+  padding: 18px;
+}
+.variant-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: baseline;
+}
+.variant-head span {
+  color: var(--muted);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.variant-description {
+  margin: 14px 0;
+  padding-left: 14px;
+  border-left: 2px solid var(--line);
+  color: var(--text);
+}
+.variant-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.variant-metrics span {
+  border: 1px solid var(--line);
+  background: var(--soft);
+  padding: 6px 10px;
+  font-size: 12px;
+}
+.variant-cues p {
+  margin: 8px 0 6px;
+}
+.variant-cues ul {
+  margin: 0 0 12px;
+  padding-left: 18px;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 14px;
+  font-size: 14px;
+}
+th, td {
+  border-top: 1px solid var(--line);
+  text-align: left;
+  padding: 10px 8px;
+  vertical-align: top;
+}
+th {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+@media (max-width: 1000px) {
+  .arch-grid, .direction-grid, .variant-grid, .grid {
+    grid-template-columns: 1fr;
+  }
+}
+  </style>
+</head>
+<body>
+  <div class="page">
+    <section class="hero">
+      <p class="minor">Review Viewer</p>
+      <h1>Ppt Imagegen</h1>
+      <p class="lede">PPT Agent 内部图像工作流：低成本风格选择、锁定页面的布局预览与最高画质图像生成；不处理普通图片创作或可编辑 PPT 重建。</p>
+      <div class="meta">
+        <span>maturity: governed</span>
+        <span>archetype: scaffold</span>
+        <span>format: agent-skills</span>
+        <span>updated: 2026-09-05</span>
+        <span>intent confidence: 75 / 100</span>
+      </div>
+    </section>
+
+    <section>
+      <h2>Architecture at a glance</h2>
+      <div class="arch-grid"><div class='arch-step'><div class='step-label'>Inputs</div><div class='step-detail'>workflow, prompt, transcript, docs, or notes</div></div><div class='arch-step'><div class='step-label'>Boundary</div><div class='step-detail'>PPT Agent 内部图像工作流：低成本风格选择、锁定页面的布局预览与最高画质图像生成；不处理普通图片创作或可编辑 PPT 重建。</div></div><div class='arch-step'><div class='step-label'>Logic</div><div class='step-detail'>Understand the request.; Execute the main task.; Validate the result.</div></div><div class='arch-step'><div class='step-label'>Usage</div><div class='step-detail'>Use $ppt-imagegen when you need to PPT Agent 内部图像工作流：低成本风格选择、锁定页面的布局预览与最高画质图像生成；不处理普通图片创作或可编辑 PPT 重建。.; Use this skill when the request matches: PPT Agent 内部图像工作流：低成本风格选择、锁定页面的布局预览与最高画质图像生成；不处理普通图片创作或可编辑 PPT 重建。</div></div><div class='arch-step'><div class='step-label'>Next</div><div class='step-detail'>Review the top iteration directions before growing the package.</div></div></div>
+    </section>
+
+    <section class="grid">
+      <div class="panel">
+        <h2>Core logic</h2>
+        <ul><li>Understand the request.</li><li>Execute the main task.</li><li>Validate the result.</li></ul>
+      </div>
+      <div class="panel">
+        <h2>How to use it</h2>
+        <ul><li>Use $ppt-imagegen when you need to PPT Agent 内部图像工作流：低成本风格选择、锁定页面的布局预览与最高画质图像生成；不处理普通图片创作或可编辑 PPT 重建。.</li><li>Use this skill when the request matches: PPT Agent 内部图像工作流：低成本风格选择、锁定页面的布局预览与最高画质图像生成；不处理普通图片创作或可编辑 PPT 重建。</li></ul>
+      </div>
+    </section>
+
+    <section class="grid">
+      <div class="panel">
+        <h2>Intent questions</h2>
+        <ul><li><strong>Clarification decision</strong><br><span>Status: warn. Recommended next move: proceed. Proceed with the recorded non-core assumptions and keep them visible to reviewers.</span></li><li><strong>If this skill worked beautifully, what recurring job would it reliably handle for the user every time?</strong><br><span>This reveals the real job-to-be-done and gives the package a humane center instead of a guessed prompt shape.</span></li><li><strong>When someone reaches for this skill in the real world, what materials will they actually hand to it?</strong><br><span>Input shape decides whether references, scripts, or templates are needed.</span></li><li><strong>What finished output should it hand back so the user can immediately keep moving?</strong><br><span>Outputs should drive the package structure before extra guidance is added.</span></li><li><strong>Which nearby requests should this skill politely refuse so the boundary stays clean?</strong><br><span>The exclusion list is the fastest route to better trigger quality.</span></li><li><strong>What matters most here: speed, consistency, auditability, portability, governance, or tone/style fit?</strong><br><span>Constraints decide how much structure, packaging, and review the skill actually needs.</span></li></ul>
+      </div>
+      <div class="panel">
+        <h2>Why this package is strong</h2>
+        <ul><li>触发面保持精简，并锚定在 frontmatter description。</li><li>已生成 Skill IR，核心语义可先于平台打包被审查和迁移。</li><li>已生成目标编译报告，可审查 IR 到 OpenAI、Claude、generic 等目标契约的映射。</li><li>已生成 Adoption Drift Report，可把本地使用反馈转为下一轮迭代信号。</li><li>已生成 Review Waivers 台账，可记录 reviewer 对 warning 风险的批准、理由和到期时间。</li><li>已生成 Review Annotations 台账，可把 reviewer 批注挂到 gate、文件和行号。</li></ul>
+      </div>
+    </section>
+
+    <section class="grid">
+      <div class="panel">
+        <h2>Borrow plan</h2>
+        <ul><li>No external benchmark objects recorded yet. Add 2 to 5 references before deepening the package.</li></ul>
+      </div>
+      <div class="panel">
+        <h2>Compare view</h2>
+        <p class='minor'>No baseline comparison has been recorded for this package yet.</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>Variant diff studio</h2>
+      <div class="variant-grid"><p class='minor'>No description optimization compare payload is attached yet.</p></div>
+    </section>
+
+    <section class="grid">
+      <div class="panel">
+        <h2>Evidence readiness</h2>
+        <p class="minor">Readiness score: 57/100</p>
+        <ul><li><strong>Intent clarity</strong> · warn<br><span>75/100 intent confidence; clarification proceed; assumptions 2.</span></li><li><strong>Benchmark coverage</strong> · needs evidence<br><span>0 GitHub benchmark repositories attached.</span></li><li><strong>Pattern gate</strong> · ready<br><span>1 accepted, 2 deferred using threshold 4/4.</span></li><li><strong>Conflict handling</strong> · decision needed<br><span>The stated preference leans lightweight or speed-first, while the benchmark mix leans toward governance, review, or heavier evaluation structure.</span></li><li><strong>Output risk profile</strong> · ready<br><span>5 output risk families attached.</span></li><li><strong>Artifact design profile</strong> · ready<br><span>Metric-first dashboard with stable dimensions, short labels, visible deltas, and narrative callouts only where they change interpretation.</span></li><li><strong>Prompt quality profile</strong> · ready<br><span>86.0/100 prompt-facing quality score.</span></li></ul>
+      </div>
+      <div class="panel">
+        <h2>Honest boundary check</h2>
+        <ul>
+          <li>Are the known limits visible before the package deepens?</li>
+          <li>Does the evidence support the borrowed patterns?</li>
+          <li>Should uncertainty become a clarification question instead of more structure?</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="grid">
+      <div class="panel">
+        <h2>Output risk profile</h2>
+        <ul><li><strong>Screenshot and visual capture</strong><br><span>Screenshots can be captured from the wrong state, wrong viewport, or wrong crop.; Missing screenshots can cause the skill to invent visual references instead of declaring the gap.</span></li><li><strong>Markdown readability</strong><br><span>Tables can render as dense grids with weak hierarchy or poor mobile readability.; Long bullets can make the output look complete while hiding the actual decision logic.</span></li><li><strong>Citation and footnote clutter</strong><br><span>Footnote markers or dense citation notes can interrupt the reading flow.; Evidence can be over-attached to obvious statements and under-attached to risky claims.</span></li></ul>
+      </div>
+      <div class="panel">
+        <h2>Self-repair checks</h2>
+        <ul><li>Check that every screenshot reference points to a real provided or generated asset.</li><li>Reword any visual instruction that depends on an unseen screen state.</li><li>Preview whether each table still reads well when columns are narrow.</li><li>Convert any table with paragraph-length cells into bullets or cards.</li><li>Remove decorative citations that do not support a material claim.</li></ul>
+      </div>
+    </section>
+
+    <section class="grid">
+      <div class="panel">
+        <h2>Artifact design profile</h2>
+        <p class="minor">Design system: metric editorial</p>
+        <ul><li><strong>Dashboard or metrics page</strong><br><span>Metric-first dashboard with stable dimensions, short labels, visible deltas, and narrative callouts only where they change interpretation.</span></li><li><strong>Screenshot or visual evidence</strong><br><span>Evidence-led visual artifact that records source, viewport, crop intent, and the exact region the reader should inspect.</span></li><li><strong>Tutorial or guide</strong><br><span>Progressive instructional layout with domain-specific section names, short success checks, and examples close to the user&#x27;s real input.</span></li></ul>
+      </div>
+      <div class="panel">
+        <h2>Visual quality gates</h2>
+        <ul><li>Avoid paragraph-heavy table cells.</li><li>Keep charts tied to one analytical question each.</li><li>Preserve stable color meaning across metrics and entities.</li><li>Never invent missing screenshots or visual states.</li><li>Record source, viewport, and crop intent.</li></ul>
+      </div>
+    </section>
+
+    <section class="grid">
+      <div class="panel">
+        <h2>Prompt quality profile</h2>
+        <p class="minor">Relevance: prompt-heavy · score 86.0 / 100 · complexity expert</p>
+        <ul><li><strong>Completeness</strong> · 75 / 100<br><span>Name missing inputs, outputs, constraints, or success standards before deepening the package.</span></li><li><strong>Clarity</strong> · 90 / 100<br><span>Replace broad verbs with observable actions and define what done means.</span></li><li><strong>Consistency</strong> · 85 / 100<br><span>Check that role, task, format, exclusions, and examples do not contradict each other.</span></li><li><strong>Practicality</strong> · 95 / 100<br><span>Add runnable steps, examples, or verification cues instead of abstract advice.</span></li><li><strong>Specificity</strong> · 85 / 100<br><span>Anchor wording in the user&#x27;s audience, domain nouns, and target outcome.</span></li></ul>
+      </div>
+      <div class="panel">
+        <h2>RTF to skill mapping</h2>
+        <ul><li><strong>Role</strong><br><span>Use a prompt engineer role only when role design materially improves execution.</span></li><li><strong>Task</strong><br><span>Map Role, Task, and Format into skill behavior rather than copying a large prompt template.</span></li><li><strong>Format</strong><br><span>Return a compact prompt contract plus tests, quality matrix, and usage notes.</span></li></ul>
+      </div>
+    </section>
+
+    <section class="grid">
+      <div class="panel">
+        <h2>Reference coach</h2>
+        <div class="direction-grid"><p class='minor'>No GitHub benchmark scan has been attached to this package yet.</p></div>
+      </div>
+      <div class="panel">
+        <h2>Decide before you deepen</h2>
+        <ul>
+          <li>Choose one pattern to borrow on purpose, not three at once.</li>
+          <li>State one thing this skill will not inherit from the benchmark objects.</li>
+          <li>Only deepen the package after that choice is visible in the boundary or execution flow.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="grid">
+      <div class="panel">
+        <h2>Reference synthesis</h2>
+        <div class="direction-grid"><div class='direction-card'><h3>Official skill anatomy and context discipline</h3><p><strong>Borrow now</strong></p><ul><li>Borrow progressive disclosure: keep the entrypoint lean and move depth into references or scripts.</li></ul><p><strong>Avoid</strong></p><ul><li>Do not let packaging or platform concerns swallow the core job boundary.</li></ul></div><div class='direction-card'><h3>Hypothesis-test-learn loop</h3><p><strong>Borrow now</strong></p><ul><li>Borrow a small hypothesis-test-learn loop so the first revision is evidence-backed.</li></ul><p><strong>Avoid</strong></p><ul><li>Do not create experimental overhead that exceeds the skill&#x27;s real risk tier.</li></ul></div><div class='direction-card'><h3>Outcome-backwards design</h3><p><strong>Borrow now</strong></p><ul><li>Borrow the habit of designing from the required hand-back output backwards.</li></ul><p><strong>Avoid</strong></p><ul><li>Do not start with architecture terms before the deliverable is concrete.</li></ul></div></div>
+      </div>
+      <div class="panel">
+        <h2>Borrow now</h2>
+        <ul><li>Borrow progressive disclosure: keep the entrypoint lean and move depth into references or scripts.</li><li>Borrow a small hypothesis-test-learn loop so the first revision is evidence-backed.</li><li>Borrow the habit of designing from the required hand-back output backwards.</li></ul>
+        <p class="minor">Use the recommendation by default. Only surface the underlying benchmark tradeoffs when intent is uncertain or a real design conflict needs a deliberate call.</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>Top three next moves</h2>
+      <div class="direction-grid"><div class='direction-card'><h3>Tighten trigger and exclusions</h3><p>The package needs clearer near-neighbor exclusions before it grows.</p><ul><li>Add 3 to 5 should-trigger and should-not-trigger examples.</li><li>Refine the frontmatter description to name the recurring job and non-goals.</li><li>Run a first trigger evaluation pass before expanding the package.</li></ul><div class='minor'>Unlocks: Cleaner routing and fewer accidental activations.</div></div><div class='direction-card'><h3>Add the first execution asset</h3><p>The package is still mostly prose. Add one asset that removes repeated manual work.</p><ul><li>Move stable procedural guidance into references if users will need it repeatedly.</li><li>Create one deterministic helper script if a repeated step can be executed instead of described.</li><li>Keep the main SKILL.md compact and route-oriented.</li></ul><div class='minor'>Unlocks: Stronger execution quality without bloating the entrypoint.</div></div><div class='direction-card'><h3>Deepen operator guidance</h3><p>The workflow is still thin and may not be repeatable by another operator.</p><ul><li>Split the job into distinct phases or checkpoints.</li><li>Add success conditions and failure boundaries for each phase.</li><li>Link outputs to the step that produces them.</li></ul><div class='minor'>Unlocks: Better repeatability and easier human review.</div></div></div>
+    </section>
+
+    <section class="grid">
+      <div class="panel">
+        <h2>Recent feedback</h2>
+        <ul><li>No lightweight feedback captured yet. Use `yao.py feedback` to record quick review notes.</li></ul>
+      </div>
+      <div class="panel">
+        <h2>Promotion status</h2>
+        <p class='minor'>No promotion summary is attached to this package yet.</p>
+      </div>
+    </section>
+
+    <section class="grid">
+      <div class="panel">
+        <h2>Package map</h2>
+        <ul><li><strong>SKILL.md</strong> — Skill entrypoint</li><li><strong>README.md</strong> — Human-readable usage guide</li><li><strong>agents/interface.yaml</strong> — Neutral interface metadata</li><li><strong>manifest.json</strong> — Lifecycle and portability metadata</li><li><strong>references</strong> — Extended guidance and reusable notes</li><li><strong>scripts</strong> — Deterministic helpers or local tooling</li><li><strong>reports</strong> — Generated evidence and overview artifacts</li></ul>
+      </div>
+      <div class="panel">
+        <h2>First-pass review frame</h2>
+        <ul>
+          <li>Does the trigger stay narrow enough for the intended job?</li>
+          <li>Does the archetype match the real reuse level?</li>
+          <li>Are we adding structure faster than we are adding reliability?</li>
+          <li>Should the next step be trigger tightening, execution assets, or portability hardening?</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="grid">
+      <div class="panel">
+        <h2>Authoring discipline</h2>
+        <ul>
+          <li>Name unresolved assumptions before deepening the package.</li>
+          <li>Keep the package no larger than the recurring job requires.</li>
+          <li>Touch only files that directly support the requested change.</li>
+          <li>Tie every meaningful new artifact to a check or reviewer note.</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h2>Reviewer guardrails</h2>
+        <ul>
+          <li>Block speculative features that are not backed by real workflow variation.</li>
+          <li>Move unverifiable ideas into next-step candidates instead of baseline structure.</li>
+          <li>Reject decorative folders, reports, or governance that do not reduce risk.</li>
+          <li>Ask one contextual question only when the core job, primary output, or an explicit direction conflict remains unresolved.</li>
+        </ul>
+      </div>
+    </section>
+  </div>
+</body>
+</html>

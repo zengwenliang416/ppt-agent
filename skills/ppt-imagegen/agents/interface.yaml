@@ -1,0 +1,26 @@
+interface:
+  display_name: "Ppt Imagegen"
+  short_description: "PPT Agent 内部图像工作流：低成本风格选择、锁定页面的布局预览与最高画质图像生成；不处理普通图片创作或可编辑 PPT 重建。"
+  default_prompt: "Use $ppt-imagegen when you need to PPT Agent 内部图像工作流：低成本风格选择、锁定页面的布局预览与最高画质图像生成；不处理普通图片创作或可编辑 PPT 重建。."
+compatibility:
+  canonical_format: "agent-skills"
+  adapter_targets:
+    - "openai"
+    - "claude"
+    - "generic"
+    - "vscode"
+  activation:
+    mode: "manual"
+    paths: []
+  execution:
+    context: "inline"
+    shell: "bash"
+  trust:
+    source_tier: "local"
+    remote_inline_execution: "forbid"
+    remote_metadata_policy: "allow-metadata-only"
+  degradation:
+    openai: "metadata-adapter"
+    claude: "neutral-source-plus-adapter"
+    generic: "neutral-source"
+    vscode: "agent-skills-source-with-vscode-notes"

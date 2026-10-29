@@ -1,0 +1,70 @@
+# PPT Image Workflow
+
+| Profile | Purpose | Quality | Input gate |
+| --- | --- | --- | --- |
+| style-preview | 4-6 distinct style directions | low | research + requirements locks |
+| layout-preview | page layout visual layer | low | page-spec + style + material locks |
+| final-render | highest native page rendering | capability-declared highest | layout lock; final calibration before batch |
+
+The caller must supply capability and pricing evidence for the selected Provider.
+Model catalog entries are not generation compatibility proof. Unknown fields,
+quality, size, price and dimensions must not be guessed. No fixed model name is
+hard-coded into the skill. Exact copy/data/Logo/citations stay in deterministic
+content layers; generated pixels are never the semantic authority.
+
+Highest-quality calibration covers cover, representative content and the most
+complex page. Final-image changes preserve native originals and selected versions.
+Style changes invalidate all dependent pages; local page changes affect their
+own dependencies. Flow 07 consumes the final-image lock and cannot regenerate it.
+
+## Development Boundary
+
+`style-preview.mjs` now provides the question/plan/per-candidate execute/review/
+approve/validate path. See style-selection.md for the live research-lock gate,
+fixed low-quality comparison sample, immutable style master and downstream token
+binding. Mixed-style revisions and reference-image attachments remain unsupported.
+
+The request CLI plans Provider calls offline and never consumes credentials or
+executes/approves Provider images. The gated layout-visual CLI can send one
+explicitly authorized low-quality calibration visual-layer request; see provider-execution.md.
+Flow 06 now has a separate `final-render.mjs` executor for one explicitly authorized
+highest-quality page at a time. It preserves native output and creates a separately
+hashed standard 3840x2160 derivative when needed; only local synthetic transports are
+verified so far. The separate layout preparation CLI renders
+three deterministic, visibly blocked placeholder composites after upstream lock
+validation; see layout-preparation.md. Dimension helpers inspect encoded headers:
+they do not decode pixels or establish NATIVE_4K truth. Actual decoded dimensions,
+output hashes, independent visual inspection and upscale lineage remain required
+before final locking. All such unexecuted checks are missing evidence.
+
+Mixed composition preserves deterministic glyphs and saved visual provenance;
+see layout-composition.md. The calibration review CLI records version-bound
+observations and issues, and the lead owns explicit approval/reopen; see
+layout-calibration.md. Calibration approval still leaves layout_approved=false
+and does not grant final rendering or paid permissions. Full-deck preparation and
+individually authorized remaining-page expansion now use full-deck-layout.md;
+the final zero-Issue deck still requires a separate explicit layout approval.
+
+## Sources
+
+- Approved project Flow 01, Flow 05 and Flow 06 requirements supplied to Yao init.
+- Image API Workbench source: reuse separation of request and actual dimensions,
+  credential-free metadata, prompt hashes and catalog-versus-execution evidence.
+  The global skill is an authoring reference, never a runtime dependency.
+
+## Governed Output
+
+owner: PPT Agent maintainer
+
+review cadence: per-release
+
+output contract: planned requests, phase-specific native/standard image provenance,
+and explicit final-calibration/final-image locks; visual review and editable PPT
+delivery remain separate gates.
+
+rollback boundary: immutable prior approved versions.
+
+trust report: reports/trust-boundary.md
+
+file-backed fixture: tests use synthetic inputs; input_files must never contain
+user private slides or credentials.

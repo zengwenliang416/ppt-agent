@@ -1,0 +1,52 @@
+{
+  "summary": {
+    "skill_name": "ppt-imagegen",
+    "description": "PPT Agent 内部图像工作流：低成本风格选择、锁定页面的布局预览与最高画质图像生成；不处理普通图片创作或可编辑 PPT 重建。",
+    "maturity_tier": "governed",
+    "selection_rule": "Pick the three smallest next steps that increase reliability more than they increase context cost.",
+    "recommended_now": "Tighten trigger and exclusions",
+    "recommended_now_why": "The package needs clearer near-neighbor exclusions before it grows.",
+    "defer_for_now": "Deepen operator guidance"
+  },
+  "directions": [
+    {
+      "priority": 1,
+      "title": "Tighten trigger and exclusions",
+      "why": "The package needs clearer near-neighbor exclusions before it grows.",
+      "actions": [
+        "Add 3 to 5 should-trigger and should-not-trigger examples.",
+        "Refine the frontmatter description to name the recurring job and non-goals.",
+        "Run a first trigger evaluation pass before expanding the package."
+      ],
+      "unlocks": "Cleaner routing and fewer accidental activations.",
+      "do_now": "Do this first.",
+      "wait_on": "Wait to add broader structure until this move clearly improves reliability."
+    },
+    {
+      "priority": 2,
+      "title": "Add the first execution asset",
+      "why": "The package is still mostly prose. Add one asset that removes repeated manual work.",
+      "actions": [
+        "Move stable procedural guidance into references if users will need it repeatedly.",
+        "Create one deterministic helper script if a repeated step can be executed instead of described.",
+        "Keep the main SKILL.md compact and route-oriented."
+      ],
+      "unlocks": "Stronger execution quality without bloating the entrypoint.",
+      "do_now": "Do this after the first move lands cleanly.",
+      "wait_on": "Wait until the package has evidence that this extra structure is justified."
+    },
+    {
+      "priority": 4,
+      "title": "Deepen operator guidance",
+      "why": "The workflow is still thin and may not be repeatable by another operator.",
+      "actions": [
+        "Split the job into distinct phases or checkpoints.",
+        "Add success conditions and failure boundaries for each phase.",
+        "Link outputs to the step that produces them."
+      ],
+      "unlocks": "Better repeatability and easier human review.",
+      "do_now": "Do this after the first move lands cleanly.",
+      "wait_on": "Wait until the package has evidence that this extra structure is justified."
+    }
+  ]
+}

@@ -1,0 +1,106 @@
+{
+  "schema_version": "2.0.0",
+  "name": "ppt-imagegen",
+  "title": "Ppt Imagegen",
+  "job_to_be_done": "Generate approved PPT style candidates and page images under evidence-backed gates",
+  "trigger_surface": {
+    "description": "PPT Agent 内部图像工作流：用户尚未确定风格时生成低成本候选；页面内容与布局锁定后生成布局预览和最高画质逐页图。仅处理演示文稿视觉，不处理普通图片、社媒封面或可编辑 PPT 重建。",
+    "should_trigger": [
+      "PPT Agent 内部图像工作流：用户尚未确定风格时生成低成本候选；页面内容与布局锁定后生成布局预览和最高画质逐页图。仅处理演示文稿视觉，不处理普通图片、社媒封面或可编辑 PPT 重建。"
+    ],
+    "should_not_trigger": [
+      "Generic image requests and editable PowerPoint reconstruction"
+    ],
+    "edge_cases": []
+  },
+  "workflow": {
+    "steps": [
+      "Understand the request.",
+      "Execute the main task.",
+      "Validate the result."
+    ],
+    "decision_points": [
+      "Infer non-core gaps visibly; ask one focused clarification only for an unresolved core job, primary output, or explicit direction conflict.",
+      "Escalate visible tradeoffs when benchmark patterns conflict with local privacy, naming, or governance constraints.",
+      "Do not silently broaden the skill into adjacent jobs just because the examples are nearby."
+    ],
+    "failure_modes": [
+      "Screenshots can be captured from the wrong state, wrong viewport, or wrong crop.",
+      "Missing screenshots can cause the skill to invent visual references instead of declaring the gap.",
+      "Tables can render as dense grids with weak hierarchy or poor mobile readability.",
+      "Long bullets can make the output look complete while hiding the actual decision logic.",
+      "Footnote markers or dense citation notes can interrupt the reading flow.",
+      "Evidence can be over-attached to obvious statements and under-attached to risky claims.",
+      "Users start invoking the skill for adjacent one-off or explanation-only requests.",
+      "Outputs remain valid but become generic, cluttered, or weakly aligned with the user's domain.",
+      "Borrowed benchmark patterns no longer fit the local job or add ceremony without payoff.",
+      "Skill usage becomes team-critical while ownership, review cadence, or rollback evidence stays informal."
+    ]
+  },
+  "resources": {
+    "references": [
+      "references/aspect-normalization.md",
+      "references/final-images.md",
+      "references/full-deck-layout.md",
+      "references/image-api-workbench-integration.md",
+      "references/layout-calibration.md",
+      "references/layout-composition.md",
+      "references/layout-preparation.md",
+      "references/provider-execution.md",
+      "references/style-selection.md",
+      "references/workflow.md"
+    ],
+    "scripts": [],
+    "assets": [],
+    "reports": [
+      "reports/intent-context.json",
+      "reports/intent-confidence.json",
+      "reports/intent-confidence.md",
+      "reports/reference-synthesis.json",
+      "reports/reference-synthesis.md",
+      "reports/output-risk-profile.json",
+      "reports/output-risk-profile.md",
+      "reports/artifact-design-profile.json",
+      "reports/artifact-design-profile.md",
+      "reports/prompt-quality-profile.json",
+      "reports/prompt-quality-profile.md",
+      "reports/system-model.json",
+      "reports/system-model.md",
+      "reports/iteration-directions.json",
+      "reports/iteration-directions.md",
+      "reports/skill-overview.json",
+      "reports/skill-overview.html",
+      "reports/output_quality_scorecard.md",
+      "reports/review_annotations.json",
+      "reports/review_annotations.md"
+    ]
+  },
+  "eval_plan": {
+    "trigger": [],
+    "output": [],
+    "adversarial": [],
+    "baseline": "without_skill"
+  },
+  "risk": {
+    "output_risk": "high",
+    "execution_risk": "low",
+    "trust_boundary": "external"
+  },
+  "governance": {
+    "owner": "PPT Agent maintainer",
+    "maturity": "governed",
+    "review_cadence": "per-release",
+    "review_due": ""
+  },
+  "targets": [
+    "openai"
+  ],
+  "source_files": [
+    "SKILL.md",
+    "manifest.json",
+    "agents/interface.yaml",
+    "reports/intent-context.json",
+    "reports/output-risk-profile.json",
+    "reports/system-model.json"
+  ]
+}
