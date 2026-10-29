@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "title": "Apple 折叠屏手机",
+  "summary": "产品变化与行业影响。此示例仅用于模板展示，所有内容都未完成事实核验。",
+  "demo": true,
+  "brief": [
+    {"label":"建议页数","value":"14 页"},
+    {"label":"内容主题","value":"科技产品分享"},
+    {"label":"演讲时长","value":"10–12 分钟"},
+    {"label":"交付目标","value":"可编辑 PPTX、HTML 与讲稿"}
+  ],
+  "intake": {
+    "stage": "brief",
+    "review_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "fields": [
+      {"name":"purpose","label":"用途","kind":"text","required":true,"status":"missing"},
+      {"name":"audience","label":"受众","kind":"text","required":true,"status":"missing"},
+      {"name":"page_budget","label":"页数","kind":"number","required":true,"status":"missing"},
+      {"name":"duration_minutes","label":"时长（分钟）","kind":"number","required":true,"status":"missing"},
+      {"name":"language","label":"语言","kind":"text","required":true,"status":"model_suggestion","value":"中文"},
+      {"name":"exclusions","label":"不包含的内容","kind":"text","required":false,"status":"missing"}
+    ]
+  },
+  "sources": [
+    {"id":"source-1","title":"行业趋势与市场资料","note":"来源待核验；不作为真实产品结论。","reference":"示例资料 01"},
+    {"id":"source-2","title":"竞品信息与使用观察","note":"比较时间和口径需要统一。","reference":"示例资料 02"},
+    {"id":"source-3","title":"用户需求与调研摘录","note":"区分用户观点与已证实事实。","reference":"示例资料 03"}
+  ],
+  "styles": [
+    {"id":"minimal","title":"简约白 · 科技感","note":"本地版式占位，不是真实风格生图。"},
+    {"id":"dark","title":"深色银 · 克制感"},
+    {"id":"editorial","title":"编辑式 · 视觉节奏"},
+    {"id":"blueprint","title":"浅蓝线条 · 理性表达"}
+  ],
+  "chapters": [
+    {"id":"product","title":"产品变化","summary":"从形态到场景的演进","pages":[
+      {"id":"01","title":"主题与问题","summary":"先说明分析范围与不确定性。","notes":"不把资料中的产品名称或发布日期直接写成事实。","layout":"标题与主题视觉","evidence_ids":["source-1"]},
+      {"id":"02","title":"核心看点","summary":"提炼产品讨论的主要问题。","layout":"三个观点并列"},
+      {"id":"03","title":"使用形态","summary":"折叠形态与不同使用状态。","layout":"左右状态对照","evidence_ids":["source-2"]},
+      {"id":"04","title":"软件体验","summary":"应用适配与交互场景。"},
+      {"id":"05","title":"场景价值","summary":"讨论形态变化是否改善任务完成。"}
+    ]},
+    {"id":"tradeoffs","title":"体验取舍","summary":"优势与挑战的平衡","pages":[
+      {"id":"06","title":"便携与展开","summary":"体积、使用场景与携带方式。","layout":"对比布局"},
+      {"id":"07","title":"耐久与维护","summary":"区分已知事实与待观察问题。","evidence_ids":["source-2"]},
+      {"id":"08","title":"影像与交互","summary":"不预设未经证实的产品参数。"},
+      {"id":"09","title":"价格与定位","summary":"只有核验后的价格才能进入成品。"}
+    ]},
+    {"id":"industry","title":"行业影响","summary":"对市场格局的意义","pages":[
+      {"id":"10","title":"竞争格局","summary":"统一比较对象和统计口径。","evidence_ids":["source-1","source-2"]},
+      {"id":"11","title":"供应链观察","summary":"将预测、媒体观察与事实分开。"},
+      {"id":"12","title":"需求与预测","summary":"保留不同观点，不伪造确定结论。","evidence_ids":["source-3"]},
+      {"id":"13","title":"持续观察","summary":"应用生态、耐久表现与用户需求。"},
+      {"id":"14","title":"结论与来源","summary":"总结证据支持的观点，列出资料来源。","layout":"结论与来源列表"}
+    ]}
+  ],
+  "previews":{"layout":[],"final":[],"editable":[]},
+  "deliverables":[
+    {"title":"可编辑演示文稿","kind":"PPTX","reference":"尚未生成"},
+    {"title":"离线演示预览","kind":"HTML","reference":"尚未生成"},
+    {"title":"演讲备注","kind":"讲稿","reference":"尚未生成"}
+  ]
+}

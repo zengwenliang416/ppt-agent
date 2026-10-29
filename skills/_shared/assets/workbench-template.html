@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>{{TITLE}} · PPT Agent</title>
+<style>{{CSS}}</style>
+</head>
+<body>
+<header class="topbar"><div class="brand"><span class="brand-mark">P</span>PPT Agent</div><span class="separator">/</span><span id="project-title"></span><span class="separator">/</span><b>全局画布</b><span id="mode-label" class="tag amber"></span><div class="header-actions"><button id="save-structure" hidden>保存结构调整</button><button id="search-open" aria-label="查找节点">查找节点 <kbd>/</kbd></button><button id="fit">适应全图 <kbd>F</kbd></button><button id="help-open" aria-label="操作说明">?</button></div></header>
+<main id="viewport" tabindex="0" aria-label="PPT 工作流画布。拖动空白处平移，滚轮缩放。使用查找节点可通过键盘定位。">
+  <div id="world"><svg id="connections" aria-hidden="true"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#98a4b7"/></marker></defs></svg><div id="groups"></div><div id="nodes"></div></div>
+  <div id="empty" hidden>暂无页面。先整理制作方案与资料，再填入叙事结构。</div>
+</main>
+<nav class="tools" aria-label="画布工具"><button id="select-tool" class="active" aria-label="选择节点" title="选择节点">↖</button><button id="hand-tool" aria-label="平移工具" title="平移工具，或按住空格拖动">✥</button><button id="outline-open" aria-label="打开节点目录" title="节点目录">☷</button></nav>
+<div class="zoom-panel"><button id="home" title="返回全局">全局视图</button><span class="rule"></span><button id="zoom-out" aria-label="缩小">−</button><output id="zoom-label" aria-live="off">100%</output><button id="zoom-in" aria-label="放大">+</button><button id="reset-zoom" aria-label="原始比例" title="100%">1:1</button></div>
+<svg id="minimap" viewBox="0 0 220 120" role="img" aria-label="画布小地图，可点击定位"><g id="mini-nodes"></g><rect id="mini-view"/></svg>
+<aside id="inspector" hidden aria-labelledby="detail-title"><header><div><small id="detail-kind"></small><h2 id="detail-title"></h2></div><button id="detail-close" aria-label="关闭详情">×</button></header><div id="detail-content"></div><footer><button id="detail-focus">聚焦这个节点</button><p>只读快照。内容修改与审批由原阶段工具处理。</p></footer></aside>
+<dialog id="search-dialog" aria-labelledby="search-title"><header><h2 id="search-title">查找与定位</h2><button data-close="search-dialog" aria-label="关闭查找">×</button></header><input id="search-input" type="search" placeholder="输入标题、页码或节点类型" autocomplete="off"><div id="search-results"></div><p id="search-count" role="status"></p></dialog>
+<dialog id="help-dialog" aria-labelledby="help-title"><header><h2 id="help-title">操作说明</h2><button data-close="help-dialog" aria-label="关闭说明">×</button></header><dl><dt>平移</dt><dd>拖动空白处，或按住空格拖动；方向键也可平移。</dd><dt>缩放</dt><dd>滚轮、双指捏合或左下角 + / −；触屏双指捏合。</dd><dt>节点</dt><dd>单击章节或页面可改标题和摘要。拖动章节卡片调整章节顺序；拖动章节里的页面卡片，只在这一章内部调整先后。</dd><dt>快捷键</dt><dd>F 适应全图，0 回到 100%，/ 查找，Esc 关闭面板。</dd><dt>画面标记</dt><dd>低画质和高画质每页都有画面预留位。点开后在放大的原图上拉框，位置按这张图的比例记录，不记屏幕像素。</dd><dt>制作方案</dt><dd>缺的字段在制作方案里填写。静态画布会下载带有运行快照 hash 的操作包；在任务目录执行 <code>workbench.mjs apply WORKSPACE RUN_ID OPERATION.json</code> 才会写回当前任务，快照过期会拒绝。</dd><dt>状态边界</dt><dd>画布不生成图片、不发送请求、不记录审批。示意图不是真实产物，操作包也不会伪造审批。</dd></dl></dialog>
+<dialog id="mark-dialog" aria-labelledby="mark-title"><header><h2 id="mark-title">标记画面</h2><button data-close="mark-dialog" aria-label="关闭画面标记">×</button></header><p id="mark-note-copy"></p><div id="mark-stage"><div id="mark-frame"><div class="image-content" id="mark-content"></div></div></div><label>这块要改什么<textarea id="mark-comment" maxlength="200" placeholder="例如：把铰链改细"></textarea></label><p id="mark-readout"></p><ul id="mark-list"></ul><footer><button type="button" id="mark-done">完成</button></footer></dialog>
+<dialog id="edit-dialog" aria-labelledby="edit-title"><header><h2 id="edit-title">修改节点</h2><button data-close="edit-dialog" aria-label="关闭节点编辑">×</button></header><form id="edit-form"><p id="edit-note"></p><label>标题<input id="edit-node-title" maxlength="160"></label><label>摘要<textarea id="edit-node-summary" maxlength="500"></textarea></label><p id="edit-error" role="alert"></p><footer><button type="submit">记入本次调整</button></footer></form></dialog>
+<dialog id="intake-dialog" aria-labelledby="intake-title"><header><h2 id="intake-title">制作方案</h2><button data-close="intake-dialog" aria-label="关闭制作方案">×</button></header><form id="intake-form"><p id="intake-note"></p><div id="intake-fields"></div><p id="intake-error" role="alert"></p><div id="intake-result" hidden><p>把这份 JSON 交给 Harness。它只记录你填写的字段，不写审批锁。</p><textarea id="intake-json" readonly></textarea></div><footer><button type="submit" id="intake-submit">保存填写结果</button></footer></form></dialog>
+<div id="announcement" class="sr-only" role="status" aria-live="polite"></div>
+<footer class="statusbar"><span id="status-copy"></span><span>空格拖动 · 滚轮缩放 · 双击聚焦</span></footer>
+<script id="workbench-data" type="application/json">{{DATA}}</script>
+<script id="workbench-session-state" type="application/json">{{STATE}}</script>
+<script>{{SCRIPT}}</script>
+</body>
+</html>
