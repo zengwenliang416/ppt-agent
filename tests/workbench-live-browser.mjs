@@ -1,0 +1,280 @@
+// Isolated synthetic Runs. Never connects to a user's browser or image Provider.
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import assert from 'node:assert/strict';
+import { fixture as researchFixture } from './fixtures/research.mjs';
+import { prepareResearch, aggregateResearch, assessEvidence, evaluateEvidence } from '../skills/ppt-research/scripts/research.mjs';
+import { evidenceBasis } from '../skills/ppt-research/scripts/evidence-assessment.mjs';
+import { initializeRun } from '../skills/ppt/scripts/intake.mjs';
+import { startWorkbench } from '../skills/ppt/scripts/workbench.mjs';
+import { setup } from './fixtures/material.mjs';
+import { buildMaterialPack } from '../skills/ppt-content/scripts/material-pack.mjs';
+import { saveNarrative, approveNarrative } from '../skills/ppt-content/scripts/narrative.mjs';
+import { hash, readJson, writeJson, writeBytes } from '../skills/_shared/scripts/run-files.mjs';
+import { digest } from '../skills/ppt/scripts/workbench-model.mjs';
+
+const require = createRequire(path.join(process.env.PPT_AGENT_NODE_MODULES, '.workbench-browser.cjs'));
+const { chromium } = require('playwright');
+const cleanup = [], t = { after: f => cleanup.push(f) };
+const output = await fs.mkdtemp(path.join(os.tmpdir(), 'ppt-live-browser-'));
+const workspace = path.join(output, 'workspace'); await fs.mkdir(workspace);
+const browser = await chromium.launch({ headless: true, channel: 'chrome' });
+const context = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
+const page = await context.newPage(), errors = [], external = [], checks = [];
+page.on('pageerror', e => errors.push(e.message));
+page.on('request', r => { if (/^https?:/.test(r.url()) && !r.url().startsWith('http://127.0.0.1:')) external.push(r.url()); });
+async function locate(query) {
+  await page.getByRole('button', { name: '查找节点', exact: true }).click();
+  await page.locator('#search-input').fill(query); await page.locator('#search-results button').first().click();
+}
+async function saved(action, reload = true) {
+  const navigation = reload ? page.waitForEvent('framenavigated', { predicate: f => f === page.mainFrame() }) : null;
+  const response = page.waitForResponse(r => r.url().endsWith('/operation'));
+  await action(); const result = await response; if (result.status() !== 200) assert.fail(await result.text());
+  if (navigation) { await navigation; await page.locator('#live-status').waitFor(); }
+}
+try {
+  await initializeRun({ workspace, runId: 'sample', input: { intent: 'new-deck', text: '浏览器接入测试', reason: 'synthetic fixture' } });
+  const s = await startWorkbench({ workspace, runId: 'sample' }); cleanup.push(s.close);
+  await page.goto(s.url); await page.locator('#live-status').waitFor(); await locate('制作方案');
+  await page.locator('#canvas-review').waitFor();assert.equal(await page.locator('#intake-dialog').isVisible(),false);
+  await page.locator('#canvas-brief-edit').click();
+  for (const id of ['purpose','audience','language','use_context','time_range','source_policy']) await page.locator('#brief-edit-' + id).fill('浏览器填写-' + id);
+  await page.locator('#brief-edit-page_budget').fill('6'); await page.locator('#brief-edit-duration_minutes').fill('10');
+  await page.locator('#brief-edit-confidentiality').selectOption('public');
+  await saved(() => page.getByRole('button',{name:'保存需求修改',exact:true}).click(),false);
+  await page.locator('#canvas-brief-editor').waitFor({state:'hidden'});
+  const brief = await readJson(path.join(workspace, 'openspec/changes/sample'), 'brief-draft.json');
+  assert.equal(brief.fields.audience.origin, 'user_explicit');
+  await page.locator('#canvas-review-close').click();
+  assert.equal(await page.locator('[data-node-id="brief"] .tag').innerText(),'待确认');
+  await page.locator('[data-node-id="brief"]').click();await page.locator('#canvas-brief-edit').waitFor();
+  const nodeContent=await page.locator('.canvas-review-body').innerText();assert(nodeContent.includes('浏览器填写-audience'));
+  await page.locator('#canvas-review-close').click();await page.locator('#canvas-review-open').click();await page.locator('#canvas-brief-edit').waitFor();assert.equal(await page.locator('.canvas-review-body').innerText(),nodeContent);
+  await page.locator('#canvas-review-close').click();await page.locator('[data-node-id="brief"]').press('Enter');await page.locator('#canvas-brief-edit').waitFor();assert.equal(await page.locator('#intake-dialog').isVisible(),false);
+  await page.locator('#canvas-brief-edit').click();await page.locator('#brief-edit-exclusions').fill('可选排除内容');await saved(()=>page.getByRole('button',{name:'保存需求修改',exact:true}).click(),false);
+  await page.locator('#canvas-brief-editor').waitFor({state:'hidden'});await page.locator('#canvas-brief-edit').click();await page.locator('#brief-edit-exclusions').fill('');await saved(()=>page.getByRole('button',{name:'保存需求修改',exact:true}).click(),false);await page.locator('#canvas-brief-editor').waitFor({state:'hidden'});
+  assert(!Object.hasOwn((await readJson(path.join(workspace,'openspec/changes/sample'),'brief-draft.json')).fields,'exclusions'));
+  checks.push('mouse, keyboard, search and toolbar open the same full brief; optional empty fields do not block and can be cleared');
+
+  const c = await setup(t, true, { pageBudget: 7 }); await buildMaterialPack(c.workspace, c.runId, c.input);
+  const plan = { candidate_id: 'main', framework: 'pyramid', rationale: 'synthetic', core_message: '浏览器结构编辑测试',
+    sections: ['intro','a','b','end'].map(section_id => ({ section_id, title: '章节-' + section_id })),
+    pages: ['setup','proof','proof','proof','climax','resolution','action'].map((role,i) => ({ page_id: 'p' + i,
+      section_id: ['intro','a','a','b','end','end','end'][i], role, conclusion: '页面结论-' + i, seconds: 60, module_ids: ['core'] })) };
+  const planned = await saveNarrative(c.workspace, c.runId, { candidates: [plan], selected_candidate_id: 'main' });
+  const server = await startWorkbench(c); cleanup.push(server.close);
+  await page.goto(server.url); await page.locator('#live-status').waitFor(); await locate('页面结论-1');
+  await page.getByRole('combobox',{name:'查看页面'}).selectOption('p2');await page.locator('#canvas-node-edit').click();assert.equal(await page.locator('#edit-node-title').inputValue(),'页面结论-2');await page.locator('[data-close="edit-dialog"]').click();
+  await locate('页面结论-1');await page.locator('#canvas-node-edit').click();
+  await page.locator('#edit-node-title').fill('用户修改的结论'); await page.locator('#edit-node-summary').fill('用户修改的摘要');
+  await page.locator('#edit-form button[type="submit"]').click();
+  await saved(() => page.locator('#save-structure').click());
+  assert.equal((await readJson(c.root, 'narrative/narrative-plan.json')).pages[1].conclusion, '用户修改的结论');
+  checks.push('page edit -> audited narrative operation');
+  await page.reload(); await page.locator('#live-status').waitFor();
+  await page.getByRole('button', { name: '适应全图', exact: false }).click();
+  const a = await page.locator('[data-node-id="chapter-a"]').boundingBox(), b = await page.locator('[data-node-id="chapter-b"]').boundingBox();
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2); await page.mouse.down();
+  await page.mouse.move(b.x + b.width + 12, b.y + b.height / 2, { steps: 14 }); await page.mouse.up();
+  await page.locator('#save-structure').waitFor({ timeout: 4000 });
+  await saved(() => page.locator('#save-structure').click());
+  let reordered = await readJson(c.root, 'narrative/narrative-plan.json');
+  assert.deepEqual(reordered.sections.map(s => s.section_id), ['intro','b','a','end']);
+  checks.push('real pointer chapter drag -> canonical whole-section reorder');
+  const from = await page.locator('[data-node-id="page-p2"]').boundingBox(), to = await page.locator('[data-node-id="page-p1"]').boundingBox();
+  await page.mouse.move(from.x + from.width / 2, from.y + 20); await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + 4, { steps: 15 }); await page.mouse.up();
+  await page.locator('#save-structure').waitFor({ timeout: 4000 });
+  await saved(() => page.locator('#save-structure').click());
+  reordered = await readJson(c.root, 'narrative/narrative-plan.json');
+  assert.deepEqual(reordered.pages.filter(p => p.section_id === 'a').map(p => p.page_id), ['p2','p1']);
+  checks.push('real pointer page drag -> within-section page order, stable page IDs');
+  await approveNarrative(c.workspace, c.runId, { scope: 'narrative', decision: 'approve', approved_by: 'user', approved_at: new Date().toISOString(), user_message_ref: 'synthetic browser approval', plan_hash: hash(reordered) });
+  await page.reload(); await page.locator('#live-status').waitFor(); await locate('用户修改的结论');
+  await page.locator('#canvas-node-edit').click();
+  await page.locator('#edit-node-title').fill('确认重开后的结论'); await page.locator('#edit-form button[type="submit"]').click();
+  await saved(() => page.locator('#save-structure').click(), false); await page.locator('#live-confirm').waitFor();
+  assert(await readJson(c.root, 'narrative/narrative-lock.json'));
+  await saved(() => page.locator('#live-confirm-apply').click());
+  assert.equal(await readJson(c.root, 'narrative/narrative-lock.json'), null);
+  checks.push('locked edit shows impact and requires a second explicit UI action');
+  const sharp = require('sharp'), image = await sharp({ create: { width: 640, height: 360, channels: 3, background: '#417c8b' } }).png().toBuffer();
+  const imageId = digest(image), folder = 'imagegen/final/compositions/' + imageId;
+  const manifest = { page_id: 'p1', composition_hash: imageId, files: { composite: folder + '/composite.png' }, hashes: { composite: imageId } };
+  await writeBytes(c.root, manifest.files.composite, image); await writeJson(c.root, folder + '/manifest.json', manifest);
+  await writeJson(c.root, 'imagegen/final/composition-selections/p1.json', { composition_hash: imageId, manifest_hash: hash(manifest) });
+  const image2=await sharp({create:{width:640,height:360,channels:3,background:'#815a67'}}).png().toBuffer(),imageId2=digest(image2),folder2='imagegen/final/compositions/'+imageId2;
+  const manifest2={page_id:'p2',composition_hash:imageId2,files:{composite:folder2+'/composite.png'},hashes:{composite:imageId2}};
+  await writeBytes(c.root,manifest2.files.composite,image2);await writeJson(c.root,folder2+'/manifest.json',manifest2);await writeJson(c.root,'imagegen/final/composition-selections/p2.json',{composition_hash:imageId2,manifest_hash:hash(manifest2)});
+  // Synthetic read-only review response; marking still uses the real authenticated artifact/operation path.
+  await page.route('**/review/final',async route=>{const response=await route.fetch(),view=await response.json();view.images=[{page_id:'p1',title:'测试画面 1',file:manifest.files.composite},{page_id:'p2',title:'测试画面 2',file:manifest2.files.composite}];await route.fulfill({response,json:view});});
+  await page.reload(); await page.locator('#live-status').waitFor();
+  const slot = page.locator('.image-slot[data-stage="final"][data-page-id="p1"]'); await slot.click();
+  await page.locator('.canvas-filmstrip').getByRole('button',{name:'测试画面 2',exact:true}).click();
+  await page.locator('#canvas-image-mark').click();
+  assert((await page.locator('#mark-title').innerText()).includes('p2'));
+  await page.locator('#mark-comment').fill('框内颜色需要调整');
+  await page.waitForFunction(() => document.querySelector('#mark-content img')?.naturalWidth > 0);
+  const box = await page.locator('#mark-content').boundingBox();
+  await page.mouse.move(box.x + box.width * .2, box.y + box.height * .2); await page.mouse.down();
+  await page.mouse.move(box.x + box.width * .5, box.y + box.height * .5, { steps: 5 }); await page.mouse.up();
+  await saved(() => page.locator('#mark-done').click());
+  const feedback = await readJson(c.root, 'workbench/feedback.json');
+  assert.equal(feedback.items[0].request.image_hash, imageId2);assert.equal(feedback.items[0].request.page_id,'p2');
+  assert(Math.abs(feedback.items[0].request.box.x - .2) < .02);
+  assert.equal(await page.locator('.image-slot[data-stage="final"][data-page-id="p2"]').getAttribute('data-mark-count'), '1');
+  await page.unroute('**/review/final');
+  checks.push('selected filmstrip page -> correct original image -> real pointer normalized mark -> persistent feedback');
+  await page.reload(); await page.locator('#live-status').waitFor(); await page.screenshot({ path: path.join(output, 'desktop.png') });
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.screenshot({ path: path.join(output, 'mobile.png') });
+
+  // Exercise only an isolated synthetic review. The real user's Run is never approved.
+  const r=researchFixture();
+  await initializeRun({workspace,runId:'review',input:{intent:'new-deck',text:'画布审批交互测试',reason:'synthetic'}});
+  await prepareResearch(workspace,'review',r.brief,r.plan);await aggregateResearch(workspace,'review',r.tracks);
+  const reviewServer=await startWorkbench({workspace,runId:'review'});cleanup.push(reviewServer.close);
+  await page.setViewportSize({width:1280,height:900});await page.goto(reviewServer.url);await page.locator('#live-status').waitFor();
+  const canvasTransform=await page.locator('#world').getAttribute('style'),canvasURL=page.url();
+  await page.locator('#canvas-review-open').click();await page.locator('[data-approve]').waitFor();
+  assert.equal(await page.locator('#canvas-review-note').isVisible(),false);
+  await page.screenshot({path:path.join(output,'review-desktop.png')});
+  await page.getByRole('button',{name:'提意见',exact:true}).click();await page.locator('#canvas-review-note').fill('合成用户意见：请保持资料来源清晰');
+  await saved(()=>page.getByRole('button',{name:'提交意见',exact:true}).click(),false);
+  await page.locator('#canvas-review').getByText('合成用户意见：请保持资料来源清晰',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'退回修改',exact:true}).click();await page.locator('#canvas-review-note').fill('合成退回意见：补充受众说明');
+  await saved(()=>page.getByRole('button',{name:'提交修改要求',exact:true}).click(),false);
+  await page.locator('#canvas-review').getByText('合成退回意见：补充受众说明',{exact:true}).waitFor();
+  assert.equal(await page.locator('[data-approve]').isEnabled(),false);
+  const rejection=page.locator('#canvas-review article').filter({hasText:'合成退回意见'});
+  await rejection.locator('input').fill('合成测试：明确撤回这条意见');
+  await saved(()=>rejection.getByRole('button',{name:'撤回这条意见'}).click(),false);
+  await page.locator('[data-approve]:enabled').waitFor();
+  await page.setViewportSize({width:736,height:850});await page.screenshot({path:path.join(output,'review-narrow.png')});
+  await page.setViewportSize({width:390,height:844});
+  assert(await page.locator('#canvas-review').evaluate(el=>el.scrollWidth<=el.clientWidth));
+  await page.screenshot({path:path.join(output,'review-mobile.png')});
+  await page.locator('[data-approve]').click();await page.locator('#canvas-review-note').fill('合成用户已核对研究与需求，仅批准测试数据');
+  for(const box of await page.locator('#canvas-review [data-check],#canvas-review [data-accept-limitations]').all())await box.check();
+  await saved(()=>page.getByRole('button',{name:'提交确认',exact:true}).click(),false);
+  await page.locator('.canvas-review-status[data-state="approved"]').waitFor();
+  const reviewRoot=path.join(workspace,'openspec/changes/review');assert((await readJson(reviewRoot,'research-lock.json')).approval.user_message_ref.startsWith('canvas:'));
+  const opinions=await readJson(reviewRoot,'workbench/feedback.json');assert.equal(opinions.items.length,2);assert.equal(opinions.items[1].status,'resolved');
+  await page.setViewportSize({width:1280,height:900});await page.locator('#canvas-review-close').click();
+  assert.equal(page.url(),canvasURL);assert.equal(await page.locator('#world').getAttribute('style'),canvasTransform);
+  checks.push('native review: responsive 1280/736/390, comment, reject, withdraw, explicit approval, same canvas');
+
+  const bounded=researchFixture();bounded.tracks[0].claims[0].supporting=['primary-one'];
+  await initializeRun({workspace,runId:'research-blocked',input:{intent:'new-deck',text:'合成证据阻塞测试',reason:'synthetic'}});
+  await prepareResearch(workspace,'research-blocked',bounded.brief,bounded.plan);await aggregateResearch(workspace,'research-blocked',bounded.tracks);
+  const boundedRoot=path.join(workspace,'openspec/changes/research-blocked');bounded.plan=await readJson(boundedRoot,'research-plan.json');
+  const blockedServer=await startWorkbench({workspace,runId:'research-blocked'});cleanup.push(blockedServer.close);
+  await page.goto(blockedServer.url);await page.locator('#canvas-review-open').click();
+  await page.locator('.canvas-review-status[data-state="blocked"]').waitFor();
+  assert.match(await page.locator('.canvas-review-status').innerText(),/关键结论 claim-one 尚未满足证据要求/);
+  assert.equal(await page.locator('[data-approve]').isEnabled(),false);
+  await page.screenshot({path:path.join(output,'research-blocked.png')});
+  await assessEvidence(workspace,'research-blocked',{schema_version:1,...evidenceBasis(bounded.plan,bounded.tracks),
+    claims:[{claim_id:'claim-one',kind:'primary_record',risk:'standard',source_ids:['primary-one'],rationale:'合成原始记录，适合归因引用',attribution:'据合成原始记录',limitations:['只反映该记录，不代表独立验证'],allowed_usage:['只在明确归因时使用']}],questions:[]});
+  await aggregateResearch(workspace,'research-blocked',bounded.tracks);
+  await page.reload();await page.locator('#canvas-review-open').click();await page.locator('.canvas-review-status[data-state="ready"]').waitFor();
+  await page.locator('[data-approve]').click();await page.locator('[data-accept-limitations]').waitFor();
+  for(const width of [1280,390,320]){
+    await page.setViewportSize({width,height:900});assert(await page.locator('#canvas-review').evaluate(el=>el.scrollWidth<=el.clientWidth));
+    await page.screenshot({path:path.join(output,'research-limits-'+width+'.png')});
+  }
+  await page.keyboard.press('Escape');assert.equal(await page.locator('#canvas-review').isVisible(),false);
+  await assert.rejects(fs.stat(path.join(boundedRoot,'research-lock.json')),{code:'ENOENT'});
+  checks.push('research blocked -> specific Chinese cause -> bounded assessment -> visible required limitation; 1280/390/320, Escape, no real approval');
+  await page.setViewportSize({width:1280,height:900});
+
+  const many=researchFixture();
+  const categories=['sources','data','uncertainty','assets'];
+  many.tracks[0].gaps=Array.from({length:100},(_,i)=>({gap_id:'limit-'+i,question_id:'question-one',severity:'non-critical',category:categories[i%4],description:'合成限制 '+i+'：保留原始来源和适用范围。',safer_wording:'使用时保留第 '+i+' 项限定说明。'}));
+  await initializeRun({workspace,runId:'many-limitations',input:{intent:'new-deck',text:'一百条限制的整体确认测试',reason:'synthetic'}});
+  await prepareResearch(workspace,'many-limitations',many.brief,many.plan);await aggregateResearch(workspace,'many-limitations',many.tracks);
+  const manyRoot=path.join(workspace,'openspec/changes/many-limitations');many.plan=await readJson(manyRoot,'research-plan.json');
+  const manyServer=await startWorkbench({workspace,runId:'many-limitations'});cleanup.push(manyServer.close);
+  await page.goto(manyServer.url);await page.locator('#canvas-review-open').click();await page.locator('[data-approve]:enabled').waitFor();
+  assert.match(await page.title(),/PPT|限制/);assert.equal(new URL(page.url()).origin,manyServer.origin);
+  assert.match(await page.locator('#canvas-limitations-title').innerText(),/4 类使用限制，涉及 100 条记录/);
+  assert.equal(await page.locator('#canvas-limitations-details').getAttribute('open'),null);
+  assert.equal(await page.locator('[data-gap]').count(),0);assert.equal(await page.locator('[data-accept-limitations]').count(),1);
+  await page.locator('#canvas-limitations-details>summary').click();assert.equal(await page.locator('.review-limitation-entry').count(),100);
+  assert.equal(await page.locator('[data-accept-limitations]').isChecked(),false);
+  await page.locator('#canvas-limitations-details>summary').click();await page.locator('[data-approve]').click();
+  assert.equal(await page.locator('.review-composer input[type="checkbox"]').count(),3);
+  await page.locator('#canvas-review-note').fill('合成测试：核对本次研究、需求与全部限制。');
+  await page.locator('[data-check="research"]').check();await page.locator('[data-check="requirements"]').check();
+  let manyPosts=0;const onManyPost=req=>{if(req.method()==='POST'&&req.url().startsWith(manyServer.origin))manyPosts++;};page.on('request',onManyPost);
+  await page.getByRole('button',{name:'提交确认',exact:true}).click();assert.equal(manyPosts,0);
+  assert.match(await page.locator('#canvas-submit-feedback').innerText(),/还有 1 项未勾选/);
+  await page.locator('[data-accept-limitations]').focus();await page.keyboard.press('Space');assert(await page.locator('[data-accept-limitations]').isChecked());
+  await page.screenshot({path:path.join(output,'limitations-100-desktop.png')});
+  for(const width of [390,320]){await page.setViewportSize({width,height:900});assert(await page.locator('#canvas-review').evaluate(el=>el.scrollWidth<=el.clientWidth));await page.screenshot({path:path.join(output,'limitations-100-'+width+'.png')});}
+  // Simulate another editor publishing new evidence while this approval composer is open.
+  many.tracks[0].gaps[0].safer_wording='已调整：只用于当前历史范围。';many.tracks[0].gaps.pop();many.tracks[0].gaps.push({gap_id:'limit-100',question_id:'question-one',severity:'non-critical',category:'scope',description:'新增限制：不外推到后续任务。',safer_wording:'仅讨论本次范围。'});
+  const changed=evaluateEvidence(many.plan,many.tracks);await writeJson(manyRoot,'research/tracks/facts.json',many.tracks[0]);await writeJson(manyRoot,'research-gaps.json',changed.gaps);await writeJson(manyRoot,'research-coverage.json',changed.coverage);
+  await page.getByRole('button',{name:'提交确认',exact:true}).click();await page.locator('.review-limitations-changed').waitFor();
+  assert.match(await page.locator('.review-limitations-changed').innerText(),/新增 1 条，调整 1 条，移除 1 条/);
+  assert.equal(await page.locator('[data-accept-limitations]').isChecked(),false);await assert.rejects(fs.stat(path.join(manyRoot,'research-lock.json')),{code:'ENOENT'});
+  await page.setViewportSize({width:1280,height:900});await page.locator('#canvas-limitations-details>summary').click();assert.equal(await page.locator('.review-limitation-entry.is-changed').count(),2);
+  await page.screenshot({path:path.join(output,'limitations-changed.png')});await page.locator('#canvas-limitations-details>summary').click();
+  await page.locator('[data-approve]').click();await page.locator('#canvas-review-note').fill('合成用户已核对最新限制，明确接受此版本全部记录。');
+  for(const box of await page.locator('.review-composer input[type="checkbox"]').all())await box.check();
+  await saved(()=>page.getByRole('button',{name:'提交确认',exact:true}).click(),false);await page.locator('.canvas-review-status[data-state="approved"]').waitFor();
+  const accepted=(await readJson(manyRoot,'research-lock.json')).approval.accepted_gap_ids;assert.equal(accepted.length,100);assert(accepted.includes('limit-100'));assert(!accepted.includes('limit-99'));assert.equal(await page.locator('.review-limitations-changed').count(),0);page.off('request',onManyPost);
+  checks.push('100 limitations -> categorized disclosure -> exactly 3 checkboxes -> keyboard batch acceptance; stale submit rejected, changes highlighted, checks reset, every current ID persisted; desktop/390/320');
+
+  await initializeRun({workspace,runId:'brief-edit',input:{intent:'new-deck',text:'合成反馈处理测试',reason:'synthetic'}});
+  const editRoot=path.join(workspace,'openspec/changes/brief-edit');await writeJson(editRoot,'brief-draft.json',{...r.brief,fields:{...r.brief.fields,language:{value:'简体中文',origin:'user_explicit'}}});
+  const editServer=await startWorkbench({workspace,runId:'brief-edit'});cleanup.push(editServer.close);
+  await page.goto(editServer.url);await page.locator('#live-status').waitFor();await page.locator('#canvas-review-open').click();
+  await page.getByRole('button',{name:'退回修改',exact:true}).click();await page.locator('#canvas-review-note').fill('我想修改整体的受众和场景');await saved(()=>page.getByRole('button',{name:'提交修改要求',exact:true}).click(),false);
+  await page.locator('#canvas-review').getByText('我想修改整体的受众和场景',{exact:true}).waitFor();await page.locator('#canvas-review-close').click();
+  await page.getByRole('button',{name:'待处理 1',exact:true}).click();await page.locator('#live-feedback-panel').waitFor();
+  await page.screenshot({path:path.join(output,'feedback-inbox.png')});
+  await page.locator('#live-feedback-panel').getByRole('button',{name:'修改制作需求'}).click();await page.locator('#canvas-brief-editor').waitFor();
+  assert.equal(await page.locator('#brief-edit-audience').inputValue(),r.brief.fields.audience.value);
+  assert.equal(await page.locator('#brief-edit-use_context').inputValue(),r.brief.fields.use_context.value);
+  await page.screenshot({path:path.join(output,'feedback-edit-desktop.png')});
+  await page.setViewportSize({width:390,height:844});assert(await page.locator('#canvas-review').evaluate(el=>el.scrollWidth<=el.clientWidth));await page.screenshot({path:path.join(output,'feedback-edit-mobile.png')});
+  await page.locator('#brief-edit-audience').fill('合成产品决策者');await page.locator('#brief-edit-use_context').fill('合成内部产品评审');
+  await saved(()=>page.getByRole('button',{name:'保存需求修改',exact:true}).click(),false);
+  await page.locator('#canvas-review').getByText('合成产品决策者',{exact:true}).waitFor();
+  assert.equal((await readJson(editRoot,'brief-draft.json')).fields.use_context.value,'合成内部产品评审');assert.equal((await readJson(editRoot,'workbench/feedback.json')).items[0].status,'open');
+  await assert.rejects(fs.stat(path.join(editRoot,'research-lock.json')),{code:'ENOENT'});
+  const editedOpinion=page.locator('#canvas-review article').filter({hasText:'我想修改整体的受众和场景'});// Empty optional note: clicking confirm is itself the user's explicit resolution.
+  assert.equal(await editedOpinion.locator('input').inputValue(),'');
+  await saved(()=>editedOpinion.getByRole('button',{name:'确认已处理',exact:true}).click(),false);
+  await page.getByRole('button',{name:'确认制作需求…',exact:true}).click();
+  const beforeSubmission=await readJson(editRoot,'brief-draft.json');let submissionRequests=0;
+  const countSubmission=req=>{if(req.method()==='POST'&&req.url().endsWith('/operation'))submissionRequests++;};page.on('request',countSubmission);
+  await page.getByRole('button',{name:'提交确认',exact:true}).click();
+  await page.locator('#canvas-submit-feedback').getByText('还有 1 项未勾选，请先核对上方确认项。',{exact:true}).waitFor();
+  assert.equal(submissionRequests,0);assert.deepEqual(await readJson(editRoot,'brief-draft.json'),beforeSubmission);
+  assert.equal(await page.locator('.review-composer [data-check="brief"]').count(),1);
+  const checkboxBounds=await page.locator('[data-check="brief"]').boundingBox(),submitBounds=await page.getByRole('button',{name:'提交确认',exact:true}).boundingBox();assert(Math.abs(submitBounds.y-checkboxBounds.y)<400);
+  await page.screenshot({path:path.join(output,'submit-missing-confirmation.png')});
+  await page.locator('#canvas-review [data-check="brief"]').check();
+  await page.route('**/operation',async route=>{await new Promise(resolve=>setTimeout(resolve,250));await route.continue();});
+
+  const finalSubmit=saved(()=>page.getByRole('button',{name:'提交确认',exact:true}).click(),false);
+  await page.locator('#canvas-submit-feedback').getByText('正在提交，请稍候…',{exact:true}).waitFor();await finalSubmit;
+  await page.unroute('**/operation');page.off('request',countSubmission);assert.equal(submissionRequests,1);
+
+  await page.getByRole('button',{name:'制作需求已确认',exact:true}).waitFor();
+  assert((await readJson(editRoot,'brief-confirmation.json')).scope==='initial-brief');
+  await assert.rejects(fs.stat(path.join(editRoot,'requirements-lock.json')),{code:'ENOENT'});
+  await page.screenshot({path:path.join(output,'brief-confirmed.png')});
+  await page.locator('#canvas-review-close').click();await page.getByRole('button',{name:'待处理 0',exact:true}).waitFor();assert.equal(await page.locator('[data-node-id=brief] .tag').innerText(),'已确认');
+  await page.reload();await page.locator('#canvas-review-open').click();await page.locator('#canvas-brief-edit').click();assert.equal(await page.locator('#brief-edit-audience').inputValue(),'合成产品决策者');
+  checks.push('adjacent checkbox and submit: unchecked input blocked locally with visible message, pending state, exactly one successful request');
+  checks.push('feedback inbox -> prefilled brief editor -> canonical save -> empty-note resolution -> initial brief confirmation -> persistence; no research approval');
+  assert.deepEqual(errors, []); assert.deepEqual(external, []);
+  console.log(JSON.stringify({ passed: true, checks, errors, external_requests: external, screenshots: output }, null, 2));
+} finally { await browser.close(); for (const f of cleanup.reverse()) await f(); }
