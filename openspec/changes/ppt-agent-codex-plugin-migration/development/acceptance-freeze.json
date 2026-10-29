@@ -1,7 +1,9 @@
 {
   "schema_version": 1,
   "change_id": "ppt-agent-codex-plugin-migration",
-  "digest": "c40922d350db1ad0874294233340b62a7ab55acf9c850b612e58703fa491027f",
-  "assertion_count": 6,
-  "frozen_at": "2026-08-28T08:59:59.214Z"
+  "digest": "d0659bd1497b2bf70a0ca06bc9714f194d42b807d29f54bd5bec10b975541a4e",
+  "assertion_count": 134,
+  "frozen_at": "2026-09-05T13:03:38.962Z",
+  "history": "acceptance-freeze-history.json",
+  "reason": "Final confirmed Flow 01-10 requirements replace the premature six-assertion discovery freeze before any production implementation."
 }

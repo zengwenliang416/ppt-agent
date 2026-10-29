@@ -1,181 +1,82 @@
 # PPT Agent
 
-多智能体 PPT 幻灯片生成工作流，支持跨平台运行。
+面向 Codex 和兼容插件宿主的 PPT 制作插件。当前开发版本为 **2.0.0-rc.6**。
 
-LLM 生成 + Gemini 审查，输出 SVG 1280×720 Bento Grid 布局的演示幻灯片。
+以一个任务画布连接需求、证据、风格、页面设计、图像、可编辑 PowerPoint 和交付。
+Run 中的结构化内容是权威来源；画布、合成图和 PPT 原生对象使用同一页面设计。
 
-## 效果展示
+## 制作流程
 
-同一提示词、同一工作流，不同模型 × 不同宿主的对比效果：
+| 阶段 | 内容与产物 |
+| --- | --- |
+| 01 请求 | 明确目标、受众、材料、页数与使用场景，创建唯一 Run |
+| 02 研究 | 核验来源并分别确认研究结果和制作需求 |
+| 风格 | 未指定风格时比较低成本候选，明确选择后锁定 |
+| 03 素材 | 冻结经过权限和来源检查的内容模块、数据与素材 |
+| 04 页面设计 | 确认叙事、逐页文案、区域、流程节点、连线、指标与表格 |
+| 05 布局 | 三页低画质校准，确认后展开整套并锁定布局 |
+| 06 最终图 | 最高质量校准与整套页面；文字和结构对象按原生分辨率绘制 |
+| 07 可编辑稿 | 原生文字、形状、连接线和独立视觉层，经过真实 Office 渲染检查 |
+| 08 交付 | 原样复制批准的 PPTX，提供离线预览、备注、验证与文件清单 |
 
-> `/ppt-agent:ppt 帮我收集一下新一代小米su7的发布会资料然后做一套PPT`
+用户的阶段决定保存在 Run 中。工程测试、文件存在和“继续开发”不能代替作品验收。
 
----
+## 画布入口
 
-### GPT-5.4 · OpenCode
+从安装包内的 [主技能](skills/ppt/SKILL.md) 开始。查看任务先生成持久 HTML：
 
-**这是 OpenCode 中 GPT-5.4 的效果** | 深色科技蓝橙配色 | 12页 | 平均质量分 8.53/10
-
-| | | |
-|:---:|:---:|:---:|
-| ![封面](docs/images/gpt54/slide-01.svg) | ![为什么是新一代](docs/images/gpt54/slide-02.svg) | ![价格版本](docs/images/gpt54/slide-03.svg) |
-| ![设计焕新](docs/images/gpt54/slide-04.svg) | ![座舱焕新](docs/images/gpt54/slide-05.svg) | ![三电与性能](docs/images/gpt54/slide-06.svg) |
-| ![补能与底盘](docs/images/gpt54/slide-07.svg) | ![智能座舱](docs/images/gpt54/slide-08.svg) | ![智能驾驶](docs/images/gpt54/slide-09.svg) |
-| ![安全体系](docs/images/gpt54/slide-10.svg) | ![竞品对比](docs/images/gpt54/slide-11.svg) | ![结尾](docs/images/gpt54/slide-12.svg) |
-
----
-
-### MiniMax M2.5 · OpenCode
-
-**当前运行效果** | 深蓝商务橙配色 | 14页 | 平均质量分 8.5/10
-
-| | | |
-|:---:|:---:|:---:|
-| ![封面](docs/images/minimax/slide-01.svg) | ![车型概览](docs/images/minimax/slide-02.svg) | ![三款配置](docs/images/minimax/slide-03.svg) |
-| ![设计美学](docs/images/minimax/slide-04.svg) | ![九色系列](docs/images/minimax/slide-05.svg) | ![内饰豪华](docs/images/minimax/slide-06.svg) |
-| ![内饰设计](docs/images/minimax/slide-07.svg) | ![安全升级](docs/images/minimax/slide-08.svg) | ![安全配置](docs/images/minimax/slide-09.svg) |
-| ![智能科技](docs/images/minimax/slide-10.svg) | ![智能驾驶](docs/images/minimax/slide-11.svg) | ![三电升级](docs/images/minimax/slide-12.svg) |
-| ![底盘升级](docs/images/minimax/slide-13.svg) | ![价格发布](docs/images/minimax/slide-14.svg) | |
-
----
-
-### MiMo V2 Pro · OpenCode
-
-| | | |
-|:---:|:---:|:---:|
-| ![封面](docs/images/slide-01.svg) | ![市场势能](docs/images/slide-02.svg) | ![设计焕新](docs/images/slide-03.svg) |
-| ![座舱焕新](docs/images/slide-04.svg) | ![性能表现](docs/images/slide-05.svg) | ![超长续航](docs/images/slide-06.svg) |
-| ![极速充电](docs/images/slide-07.svg) | ![HAD辅助驾驶](docs/images/slide-08.svg) | ![XLA认知大模型](docs/images/slide-09.svg) |
-| ![蛟龙底盘](docs/images/slide-10.svg) | ![全方位防护](docs/images/slide-11.svg) | ![价格发布](docs/images/slide-12.svg) |
-| ![核心优势](docs/images/slide-13.svg) | ![结尾](docs/images/slide-14.svg) | |
-
-**小米品牌橙 #FF6900** | 深色科技风格 | 平均质量分 8.34/10
-
----
-
-### Claude Opus · Claude Code
-
-| | | |
-|:---:|:---:|:---:|
-| ![封面](docs/images/claude/slide-01.png) | ![产品定位](docs/images/claude/slide-02.png) | ![外观设计](docs/images/claude/slide-03.png) |
-| ![性能参数](docs/images/claude/slide-04.png) | ![标配亮点](docs/images/claude/slide-05.png) | ![智能座舱](docs/images/claude/slide-06.png) |
-| ![智能驾驶](docs/images/claude/slide-07.png) | ![安全体系](docs/images/claude/slide-08.png) | ![续航充电](docs/images/claude/slide-09.png) |
-| ![产品矩阵](docs/images/claude/slide-10.png) | ![生态布局](docs/images/claude/slide-11.png) | ![结尾](docs/images/claude/slide-12.png) |
-
----
-
-## 安装
-
-```bash
-claude plugin marketplace add zengwenliang416/ppt-agent
-claude plugin install ppt-agent
+```sh
+node skills/ppt/scripts/workbench.mjs build WORKSPACE RUN_ID
 ```
 
-## 使用
+输出 `WORKSPACE/openspec/changes/RUN_ID/workbench/index.html`，包含完整评审、限制明细与图片。
+勾选、批注与编辑草稿保存在当前浏览器；“保存材料”把内容和标记一起保存为 HTML。
+用户确认提交后，助手读取页面记录并应用，用户无需复制 JSON 或重复批准：
 
-```
-/ppt-agent:ppt <主题或需求描述>
-```
-
-### 参数说明
-
-| 参数 | 默认值 | 说明 |
-|------|--------|------|
-| `--style` | business | 风格预设；实际可用值以 `skills/_shared/index.json` 中 `domain=style` 的注册表为准 |
-| `--brand-colors` | 无 | 品牌色彩 YAML 文件路径 |
-| `--pages` | 10-15 | 目标页数范围 |
-| `--run-id` | 自动生成 | 恢复已有运行目录，按已有产物断点续跑 |
-
-当前内置 style 注册表包含 17 个风格：`business`、`tech`、`creative`、`minimal`、`blueprint`、`bold-editorial`、`chalkboard`、`editorial-infographic`、`fantasy-animation`、`intuition-machine`、`notion`、`pixel-art`、`scientific`、`sketch-notes`、`vector-illustration`、`vintage`、`watercolor`。
-
-### 品牌色彩自定义
-
-```yaml
-brand:
-  primary: "#FF6900"     # 主品牌色
-  secondary: "#000000"   # 辅助品牌色
-  logo_text: "Mi"        # 品牌标识（2-3字符）
+```sh
+node skills/ppt/scripts/workbench.mjs capture-material WORKSPACE RUN_ID OBSERVED_STATE_OR_HTML
+node skills/ppt/scripts/workbench.mjs apply-material WORKSPACE RUN_ID OBSERVED_STATE_OR_HTML
 ```
 
-使用方式：
-```
-/ppt-agent:ppt --brand-colors=brand.yaml 小米SU7发布会
-```
+只勾选不会写批准；提交绑定任务和内容版本，旧内容的决定拒绝应用，重复提交不会重复执行。
+浏览器缓存不是磁盘原文件，换浏览器或转移材料前应“保存材料”或让助手收集标记。
+宿主限制本地 HTML 时可使用本机入口，并复用仍可用的地址，不按阶段反复启停：
 
-## 工作流程
-
-1. **初始化** — 解析参数，创建运行目录
-2. **需求调研** — 背景搜索 + 用户确认需求（Hard Stop）
-3. **素材收集** — 按章节并行深度搜索
-4. **大纲规划** — 金字塔原理结构化大纲 + 用户审批（Hard Stop）
-5. **规划草稿** — 每页生成简版 SVG 草稿
-6. **设计稿 + 审查** — Bento Grid SVG 生成 + Gemini 质量审查循环
-7. **交付** — 最终 SVG 文件 + 交互式 HTML 预览页（Hard Stop）
-
-说明：当 Gemini 不可用时，审查阶段会降级为**技术校验模式**，继续检查 XML、`viewBox`、字号下限、安全边距、对比度与样式 token 合规性，但不再生成审美优化建议。
-
-## 智能体
-
-| 智能体 | 职责 |
-|--------|------|
-| `research-core` | 需求调研 + 素材收集 |
-| `content-core` | 大纲规划 + 规划草稿 |
-| `slide-core` | 设计 SVG 生成（Bento Grid 布局） |
-| `review-core` | Gemini 驱动的 SVG 质量审查 |
-
-## 输出目录
-
-```
-openspec/changes/<run_id>/
-├── input.md                 # 输入参数
-├── proposal.md              # 变更提案
-├── tasks.md                 # 任务清单
-├── research-context.md      # 调研上下文
-├── requirements.md          # 需求文档
-├── materials.md             # 素材汇总
-├── style.yaml               # 样式配置
-├── outline.json             # 结构化大纲
-├── outline-preview.md       # 大纲预览
-├── draft-manifest.json      # 草稿清单
-├── drafts/slide-{nn}.svg    # 规划草稿
-├── slides/slide-{nn}.svg    # 设计稿
-├── slide-status.json        # 逐页进度（支持中断恢复）
-├── reviews/review-{nn}.md   # 审查报告
-├── review-manifest.json     # 审查汇总（Phase 6→7 质量门控）
-└── output/
-    ├── slide-{nn}.svg       # 最终 SVG
-    ├── index.html           # 交互式预览页
-    └── speaker-notes.md     # 演讲者备注
+```sh
+node skills/ppt/scripts/workbench.mjs serve WORKSPACE RUN_ID
 ```
 
-## 质量标准
+服务默认八小时，已打开页面包含完整材料，可在服务结束后保存材料；鉴权令牌不进入保存文件。
+详细说明见 [画布合同](skills/ppt/references/workbench.md)。
 
-| 指标 | 最低要求 | 优秀标准 |
-|------|----------|----------|
-| 加权总分 | ≥ 7.0 | ≥ 8.5 |
-| 布局评分 | ≥ 6 | ≥ 8 |
-| 可读性 | ≥ 6 | ≥ 8 |
-| 修复轮次 | ≤ 2 | 0 |
+## 单一新流程
 
-补充说明：以上加权评分门槛适用于 Gemini 可用时的完整审查链路；若进入技术校验模式，则以硬规则通过/失败作为放行标准，不生成审美分数。
+当前入口不执行旧 SVG/Bento 工作流，不从旧 outline 推导页面、不自动补齐缺失的
+逐页设计、不转换历史 Run 或继承旧批准。既有记录保留，新的制作任务使用当前合同。
 
-## 跨平台适配路线图
+每页的 `visual_plan` 明确文案、区域与 `structured_objects`；共享 `structured_scene`
+提供统一几何、字号、标签、指标值、表格单元格与连线。图像模型只负责无文字视觉层。
+未实现的定量图表、公式和指定素材组合仍被校验器明确阻断，不能静默压成图片。
 
-PPT Agent 当前已验证多个平台和模型：
+## 本地验证与打包
 
-| 平台 | 模型 | 状态 | 备注 |
-|------|------|------|------|
-| [OpenCode](https://opencode.ai) | GPT-5.4 | ✅ 已验证 | 新一代小米 SU7 12页效果 |
-| [OpenCode](https://opencode.ai) | MiniMax M2.5 | ✅ 已验证 | 当前运行效果 |
-| [OpenCode](https://opencode.ai) | MiMo V2 Pro | ✅ 已验证 | 小米品牌橙配色 |
-| [Claude Code](https://claude.ai) | Claude Opus | ✅ 已验证 | 经典商务风格 |
+需要 Node.js、Python/Pillow、Sharp、Playwright/Chrome、LibreOffice、Poppler 和中文字体。
+可通过 `PPT_AGENT_NODE_MODULES`、`PPT_AGENT_PYTHON`、`PPT_AGENT_TEST_FONT` 指定运行时。
+默认探测本机 Codex 配套运行时，不自动下载依赖。
 
-### 长期方向
+```sh
+node scripts/verify-plugin.mjs /absolute/path/to/new-verification-directory
+node scripts/package-plugin.mjs /absolute/path/to/new-package-directory
+```
 
-- **MCP Server 化**：将核心工作流封装为 MCP Server，暴露 `ppt/generate`、`ppt/outline`、`ppt/review` 等标准 tools。所有支持 MCP 的宿主（Claude Code / Codex / OpenCode / Droid / Cursor / Zed 等）均可直接接入，一次开发全平台通用。
-- **核心解耦**：将 7 阶段工作流逻辑与宿主特有协议（Task / SendMessage / AskUserQuestion）分离为平台无关的 `core/` 层，新增平台只需编写轻量 adapter。
-- **Headless 模式**：支持无交互批量生成，适用于 CI/CD pipeline 和 API 调用场景。
+验证包含 Node 回归、真实 Office 单页／整套渲染、浏览器与静态入口检查，跳过项不算通过。
+打包只包含插件代码、技能、运行资源及必要文档，附文件哈希，不包含用户 Run、凭据、测试输出或缓存。
 
-## 许可证
+本地验证、插件安装、真实模型效果、用户作品验收和正式发布分别记录。
+[开发进度](docs/development-progress.md) 和 [本轮工程验证](docs/verification/workbench-interaction-20261029.md) 保存证据。
 
-MIT
+## 交付与授权
+
+交付必须通过 [Flow 08 合同](skills/ppt/references/delivery.md) 的包内入口。
+PPTX 必须与批准的可编辑整套文件逐字节一致。PDF 与 4K 图片按请求提供。
+本地开发及打包不触发 commit、push、远端发布、生产部署或归档。

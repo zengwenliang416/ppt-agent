@@ -6,8 +6,8 @@
       "id": "A1",
       "statement": "The repository validates as an installable Codex plugin with six discoverable PPT workflow skills, including the governed ppt-imagegen skill.",
       "verify_via": "static",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A1"
     },
     {
       "id": "A2",
@@ -20,22 +20,22 @@
       "id": "A3",
       "statement": "Plugin scripts and shared resources resolve correctly when invoked outside the repository current working directory.",
       "verify_via": "unit",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A3"
     },
     {
       "id": "A4",
-      "statement": "Malformed SVG, invalid approval, and missing review evidence block delivery without replacing valid output.",
+      "statement": "Malformed or stale editable-PPT locks, missing reconstruction evidence, and changed PPTX bytes block delivery without replacing valid output.",
       "verify_via": "redteam",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A4"
     },
     {
       "id": "A5",
-      "statement": "A representative existing deck run produces validated SVG, HTML, speaker notes, PPTX, and delivery manifest outputs.",
+      "statement": "An approved Flow 07 run produces a validated byte-identical editable PPTX, reconstructed-preview HTML, approved speaker notes and delivery manifest; SVG is not a mandatory final output.",
       "verify_via": "e2e",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A5"
     },
     {
       "id": "A6",
@@ -62,8 +62,8 @@
       "id": "A9",
       "statement": "Final rendering is blocked until a three-page highest-quality calibration batch is approved and preserves the approved layout references.",
       "verify_via": "e2e",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A9"
     },
     {
       "id": "A10",
@@ -90,29 +90,29 @@
       "id": "A13",
       "statement": "Broad, conflicting, long-running, paid, authenticated, private, sensitive, or strict-source research requires conditional research-plan approval before retrieval.",
       "verify_via": "redteam",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A13"
     },
     {
       "id": "A14",
       "statement": "Complete research writes isolated tracks and claim-level provenance with source ids, dates, freshness, criticality, verification status, conflicts, limitations, and downstream usage.",
       "verify_via": "unit",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A14"
     },
     {
       "id": "A15",
       "statement": "Risk-based verification, coverage requirements, bounded research budgets, and critical-gap rules block false research completion.",
       "verify_via": "redteam",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A15"
     },
     {
       "id": "A16",
       "statement": "One review surface independently approves research-lock.json and requirements-lock.json, and requirements.md existence alone never satisfies the Flow 02 gate.",
       "verify_via": "e2e",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A16"
     },
     {
       "id": "A17",
@@ -125,22 +125,22 @@
       "id": "A18",
       "statement": "When style is not explicit, style-preview cannot start until current research and requirements locks are approved and hash-valid.",
       "verify_via": "e2e",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A18"
     },
     {
       "id": "A19",
       "statement": "Flow 03 performs material curation without unconstrained general research and produces information-claim modules without deciding chapter order, slide allocation, or layout.",
       "verify_via": "redteam",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A19"
     },
     {
       "id": "A20",
       "statement": "Asset inventory records content hashes, structural metadata, ownership, rights, sensitivity, availability, parse state, and use-specific permissions while only selected assets receive traceable run-local snapshots.",
       "verify_via": "unit",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A20"
     },
     {
       "id": "A21",
@@ -153,8 +153,8 @@
       "id": "A22",
       "statement": "The material package retains information-claim modules and all candidate materials with must-use, recommended, reserve, or forbidden priority plus auditable downgrade and exclusion reasons.",
       "verify_via": "e2e",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A22"
     },
     {
       "id": "A23",
@@ -167,8 +167,8 @@
       "id": "A24",
       "statement": "Asset policy independently controls local analysis, provider reference, final embedding, and external publication, blocking unknown-license or sensitive assets from unauthorized upload or use.",
       "verify_via": "redteam",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A24"
     },
     {
       "id": "A25",
@@ -188,22 +188,22 @@
       "id": "A27",
       "statement": "A complete safe package automatically writes a hash-valid material-freeze.json, risky packages stop for explicit decisions, and materials.md existence alone never satisfies the Flow 03 gate.",
       "verify_via": "redteam",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A27"
     },
     {
       "id": "A28",
       "statement": "Material resume validates upstream and package hashes and applies dependency-scoped invalidation for Claim, budget, style, source-file, permission, decision, and package changes.",
       "verify_via": "unit",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A28"
     },
     {
       "id": "A29",
       "statement": "Flow 04 cannot start until research-lock.json, requirements-lock.json, style-lock.json or the explicit-style hash, and material-freeze.json are approved, current, and hash-valid.",
       "verify_via": "redteam",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A29"
     },
     {
       "id": "A30",
@@ -237,15 +237,15 @@
       "id": "A34",
       "statement": "Page specifications lock near-final visible copy, allowed evidence and materials, structured speaker guidance, timing, transitions, density, and visual weight and cannot pass text overload through silent font reduction.",
       "verify_via": "redteam",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A34"
     },
     {
       "id": "A35",
       "statement": "Explicit narrative approval writes a hash-valid narrative-lock.json before complete page specifications can lock, and narrative JSON, outline.json, HTML, DOM, browser storage, screenshot, or collaboration-message existence never satisfies the gate.",
       "verify_via": "redteam",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A35"
     },
     {
       "id": "A36",
@@ -265,8 +265,8 @@
       "id": "A38",
       "statement": "The narrative review service binds only to 127.0.0.1, uses a non-persisted Run token and allowlisted operations, isolates the canonical Run path, rejects traversal, symlink escape, stale sessions, and conflicting writes, and sends no review content externally.",
       "verify_via": "redteam",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A38"
     },
     {
       "id": "A39",
@@ -279,22 +279,22 @@
       "id": "A40",
       "statement": "Flow 05 layout-preview generation rejects missing or stale page-spec-lock.json even when legacy outline.json, page-specs.json, or narrative review artifacts exist.",
       "verify_via": "redteam",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A40"
     },
     {
       "id": "A41",
       "statement": "Flow 05 rejects missing or stale research, requirements, style, material, narrative, or page-spec locks before layout generation.",
       "verify_via": "redteam",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A41"
     },
     {
       "id": "A42",
       "statement": "Every layout preview combines a low-cost Provider visual layer, deterministic exact-content layer, versioned composition recipe, and flattened 1280x720 review image with independent hashes and dimensions.",
       "verify_via": "unit",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A42"
     },
     {
       "id": "A43",
@@ -307,8 +307,8 @@
       "id": "A44",
       "statement": "The cover, representative-content page, and most-complex page require explicit low-quality layout calibration approval before any remaining page starts.",
       "verify_via": "e2e",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A44"
     },
     {
       "id": "A45",
@@ -356,22 +356,22 @@
       "id": "A51",
       "statement": "Every blocking layout Issue must be resolved and accepted-with-warning cannot satisfy calibration, page readiness, whole-deck approval, or layout locking.",
       "verify_via": "redteam",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A51"
     },
     {
       "id": "A52",
       "statement": "A failed page preserves successful page progress, records failure and retry state, and resume processes only missing, failed, stale, or invalidated pages.",
       "verify_via": "unit",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A52"
     },
     {
       "id": "A53",
       "statement": "Provider-unavailable placeholders remain visibly incomplete and cannot satisfy the three-page calibration, whole-deck approval, or layout-lock.json.",
       "verify_via": "redteam",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A53"
     },
     {
       "id": "A54",
@@ -391,8 +391,8 @@
       "id": "A56",
       "statement": "Flow 06 rejects missing, stale, failed, placeholder-backed, Issue-bearing, or Hash-mismatched research, requirements, style, material, narrative, page-spec, layout, layer, recipe, preview, dataset, asset, or permission inputs.",
       "verify_via": "redteam",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A56"
     },
     {
       "id": "A57",
@@ -496,8 +496,8 @@
       "id": "A71",
       "statement": "Provider-unavailable final placeholders cannot become ready, satisfy calibration, or enter final-image-lock.json, and switching Provider or model requires recalibration.",
       "verify_via": "redteam",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A71"
     },
     {
       "id": "A72",
@@ -517,8 +517,8 @@
       "id": "A74",
       "statement": "Flow 07 migrates ningzimu/image-to-editable-ppt-skill at pinned commit fb869763127fd31ba7288d905671ffc4ea542f60 into skills/ppt-slide with MIT license and source provenance while rejecting general image, PDF, or scanned-PPT routing.",
       "verify_via": "static",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A74"
     },
     {
       "id": "A75",
@@ -531,8 +531,8 @@
       "id": "A76",
       "statement": "Flow 07 rejects missing, stale, unapproved, Issue-bearing, placeholder-backed, or Hash-mismatched page-spec, layout, final-image, page, layer, asset, dataset, permission, font, or provenance inputs.",
       "verify_via": "redteam",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A76"
     },
     {
       "id": "A77",
@@ -545,15 +545,15 @@
       "id": "A78",
       "statement": "Flow 07 preserves editppt prepare, run next, dispatch or local claim, record, and finalize state transitions, active leases, page-local ownership, partial progress, reset guards, and targeted resume.",
       "verify_via": "e2e",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A78"
     },
     {
       "id": "A79",
       "statement": "Every page manifest independently rebuilds page.pptx and preview.png, and page record rejects missing positioned coordinates, non-passing validation, custom-code-only builds, exact-content drift, missing provenance, or false full-slide editability.",
       "verify_via": "redteam",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A79"
     },
     {
       "id": "A80",
@@ -566,8 +566,8 @@
       "id": "A81",
       "statement": "The migrated ppt-slide runtime has no independent image backend, never reads ~/.codex/auth.json or ~/.editppt/config.yaml, and routes missing required visual assets to Flow 05 or Flow 06 instead of generating approximations.",
       "verify_via": "redteam",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A81"
     },
     {
       "id": "A82",
@@ -580,8 +580,8 @@
       "id": "A83",
       "statement": "Every blocking editable-PPT Issue is resolved and accepted-with-warning cannot satisfy page record, deck finalization, review approval, or editable-ppt-lock.json.",
       "verify_via": "redteam",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A83"
     },
     {
       "id": "A84",
@@ -594,29 +594,29 @@
       "id": "A85",
       "statement": "The user reviews source versus reconstructed pages and object inventories, and explicit zero-Issue whole-deck approval writes editable-ppt-lock.json with source, tool, upstream, page artifact, object inventory, font, final deck, validation, and approval hashes.",
       "verify_via": "e2e",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A85"
     },
     {
       "id": "A86",
       "statement": "Flow 08 rejects missing, stale, unapproved, Issue-bearing, file-missing, path-escaping, or Hash-mismatched editable-ppt-lock.json, canonical PPTX, reconstructed preview, notes, or explicitly requested optional-format inputs.",
       "verify_via": "redteam",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A86"
     },
     {
       "id": "A87",
       "statement": "The standard-professional package contains the exact approved editable PPTX, local reconstructed-page HTML preview, approved speaker notes, machine and human validation summaries, delivery-manifest.json, and explicit delivery-lock.json, while PDF and 4K are request-only.",
       "verify_via": "e2e",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A87"
     },
     {
       "id": "A88",
       "statement": "The delivered PPTX is byte-for-byte identical to the Flow 07 approved PPTX and is never rebuilt, mutated, or replaced by an SVG-embedded, image-backed, HTML-derived, JSON-derived, or Manifest-derived deck.",
       "verify_via": "redteam",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A88"
     },
     {
       "id": "A89",
@@ -629,29 +629,29 @@
       "id": "A90",
       "statement": "speaker-notes.md preserves the approved page order and PPTX notes mapping without image inference, legacy outline fallback, rewriting, invented talking points, credentials, private paths, or internal diagnostics.",
       "verify_via": "unit",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A90"
     },
     {
       "id": "A91",
       "statement": "Requested PDF is exported from the exact editable PPTX with converter, version, platform, input and output hashes, page count, dimensions, warnings, and validation, while image-assembled PDF is rejected.",
       "verify_via": "e2e",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A91"
     },
     {
       "id": "A92",
       "statement": "Requested standard-4K packaging copies only final-image-lock selected page files and preserves stable page ids, order, hashes, dimensions, NATIVE_4K or UPSCALED_4K truth, native source, Provider provenance, and deterministic upscaling lineage.",
       "verify_via": "unit",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A92"
     },
     {
       "id": "A93",
       "statement": "The default package excludes research copies, private material snapshots, Provider prompts or responses, internal logs, temporary files, caches, review tokens, credentials, and unrelated Run artifacts, and source archives require separate explicit review.",
       "verify_via": "redteam",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A93"
     },
     {
       "id": "A94",
@@ -664,29 +664,29 @@
       "id": "A95",
       "statement": "Legacy slide SVG inputs, per-slide or holistic SVG review files, accepted_with_warning, SVG-embedded PPTX construction, legacy outline note inference, and caller-cwd delivery resources are absent from Flow 08.",
       "verify_via": "static",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A95"
     },
     {
       "id": "A96",
       "statement": "Every requested delivery Issue is resolved; unavailable unrequested optional formats remain Suggestions, while unavailable explicitly requested formats block delivery readiness and accepted-with-warning cannot satisfy the gate.",
       "verify_via": "redteam",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A96"
     },
     {
       "id": "A97",
       "statement": "delivery-manifest.json records technical request, upstream, version, file inventory, hash, mapping, optional-format lineage, validation, staging, rollback, Issue, Suggestion, and readiness facts without inferring approval.",
       "verify_via": "unit",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A97"
     },
     {
       "id": "A98",
       "statement": "After technical readiness, explicit user acceptance writes delivery-lock.json binding the request, Manifest, upstream, accepted-file, requested-format, zero-Issue, time, and package hashes, and the complete workflow is not claimed before this lock.",
       "verify_via": "e2e",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A98"
     },
     {
       "id": "A99",
@@ -788,10 +788,10 @@
     },
     {
       "id": "A113",
-      "statement": "Claude 1.x to Codex 2.x uses clean installation, detects and disables conflicting old runtime entrypoints, requires a new Codex task, preserves historical Runs without rewriting them, and resumes only Runs satisfying current lock contracts.",
+      "statement": "The new plugin uses a fresh current-runtime installation with consistent host metadata; historical Runs and approvals are preserved without automatic migration or a legacy compatibility layer.",
       "verify_via": "e2e",
-      "status": "failing",
-      "evidence_ref": null
+      "status": "passing",
+      "evidence_ref": "docs/verification/new-workflow-20261027/engineering-acceptance.json#A113"
     },
     {
       "id": "A114",

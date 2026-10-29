@@ -6,7 +6,7 @@
   "plugins": [
     {
       "name": "ppt-agent",
-      "description": "End-to-end PPT slide generation workflow: requirement research → material collection → outline planning → SVG slide design with Bento Grid + Gemini review",
+      "description": "PPT Agent: 需求与证据、持久画布、结构化页面、原生可编辑 PPT 和受控交付",
       "source": "./"
     }
   ]

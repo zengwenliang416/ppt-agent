@@ -1,5 +1,5 @@
 {
   "name": "ppt-agent",
-  "version": "1.0.0",
-  "description": "PPT slide generation workflow: requirement research → material collection → outline planning → planning draft → design draft (SVG 1280x720 Bento Grid) with Claude draft + Gemini review"
+  "version": "2.0.0-rc.6",
+  "description": "Evidence-backed PPT workflow: persistent workbench, shared structured scene, native editable PowerPoint and verified delivery."
 }

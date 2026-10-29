@@ -1,0 +1,22 @@
+{
+  "name": "ppt",
+  "version": "0.3.0",
+  "owner": "PPT Agent maintainer",
+  "updated_at": "2026-09-27",
+  "status": "active",
+  "maturity_tier": "production",
+  "lifecycle_stage": "production",
+  "context_budget_tier": "production",
+  "review_cadence": "per-release",
+  "skill_ir_source": "reports/skill-ir.json",
+  "skill_archetype": "production",
+  "target_platforms": [
+    "openai"
+  ],
+  "factory_components": [
+    "references",
+    "scripts",
+    "reports"
+  ],
+  "production_ready": false
+}

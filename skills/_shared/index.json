@@ -1,10 +1,11 @@
 {
   "version": "1.1.0",
-  "last_updated": "2026-03-23",
+  "last_updated": "2026-09-27",
   "total_count": {
     "prompts": 4,
     "styles": 17,
-    "assets": 1
+    "assets": 1,
+    "scripts": 2
   },
   "resources": [
     {
@@ -204,6 +205,24 @@
       "keywords": ["preview", "html", "gallery", "present", "预览", "展示"],
       "description": "Interactive HTML preview page template with Gallery/Scroll/Present modes and keyboard navigation",
       "use_cases": ["delivery phase", "slide preview", "presentation viewing"]
+    },
+    {
+      "id": "script-deliver-deck",
+      "domain": "script",
+      "name": "Delivery Script",
+      "file_path": "scripts/deliver-deck.mjs",
+      "keywords": ["delivery", "pptx", "html", "speaker notes", "manifest", "交付"],
+      "description": "Flow 08 lock-validated exact editable-PPTX packaging, real-render HTML previews, notes, optional PDF/4K, recoverable publication and explicit delivery acceptance; no legacy SVG rebuild",
+      "use_cases": ["delivery phase", "pptx export", "artifact validation"]
+    },
+    {
+      "id": "script-run-workbench",
+      "domain": "script",
+      "name": "Persistent Run Material",
+      "file_path": "../ppt/scripts/workbench.mjs",
+      "keywords": ["workbench", "canvas", "真实任务", "画布", "回填"],
+      "description": "Complete persistent HTML reviews, version-bound browser drafts and explicit assistant-readable submissions; optional authenticated loopback UI.",
+      "use_cases": ["Flow 01-08 user interface", "resume and feedback"]
     }
   ]
 }

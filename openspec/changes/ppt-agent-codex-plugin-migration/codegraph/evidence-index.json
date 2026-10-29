@@ -1,6 +1,6 @@
 {
   "schema": "specnav.codegraph.evidence_index.v1",
-  "generated_at": "2026-09-05T06:17:47.023Z",
+  "generated_at": "2026-09-05T13:27:57.783Z",
   "active_change": "ppt-agent-codex-plugin-migration",
   "source_raw": "openspec/changes/ppt-agent-codex-plugin-migration/codegraph/evidence.jsonl",
   "by_claim": {},

@@ -1,0 +1,25 @@
+{
+  "name": "ppt-agent",
+  "version": "2.0.0-rc.6",
+  "description": "Evidence-backed PPT workflow: persistent workbench, shared structured scene, native editable PowerPoint and verified delivery.",
+  "author": {
+    "name": "zengwenliang416"
+  },
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "PPT Agent",
+    "shortDescription": "从请求、证据和风格选择到可编辑演示文稿",
+    "longDescription": "本地开发候选。通过真实任务画布连接制作方案、证据、风格、叙事、画面评审和可编辑 PPT 交付；支持表单回填、排序编辑、受控重开及图片标记反馈。阶段批准独立校验，真实模型整链路与正式发布仍待验收。",
+    "developerName": "zengwenliang416",
+    "category": "Productivity",
+    "capabilities": [
+      "Read",
+      "Write"
+    ],
+    "defaultPrompt": [
+      "帮我梳理这个 PPT 的需求和现有素材",
+      "继续一个已有 PPT 任务"
+    ],
+    "brandColor": "#D96645"
+  }
+}

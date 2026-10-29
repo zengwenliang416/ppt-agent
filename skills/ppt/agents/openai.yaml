@@ -1,0 +1,4 @@
+interface:
+  display_name: "PPT Agent"
+  short_description: "Coordinate evidence-backed PPT creation, review and resume"
+  default_prompt: "Use $ppt to create or continue a PPT Agent run through validated workflow checkpoints."

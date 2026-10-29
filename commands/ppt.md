@@ -1,404 +1,84 @@
 ---
-description: "PPT slide generation workflow: init -> requirement research -> material collection -> outline planning -> planning draft -> design draft + Gemini review -> delivery"
-argument-hint: "[--style=<style>] [--brand-colors=<path>] [--pages=10-15] [--run-id=<id>] <topic>"
+description: "PPT Agent 当前工作流：请求入口 → 研究与素材 → 叙事/页面规格 → 低画质布局校准 → 整套布局锁 → 最高画质图片 → 可编辑 PPT → 交付"
+argument-hint: "[--run-id=<id>] [--style=<style>] <topic>"
 allowed-tools:
-  - Task
-  - AskUserQuestion
   - Read
   - Write
   - Bash
+  - AskUserQuestion
 ---
 
 # /ppt-agent:ppt
 
-## Purpose
+所有真实任务必须使用主技能 `skills/ppt/SKILL.md` 和
+`skills/ppt/references/workbench.md`。从安装包定位
+`skills/ppt/scripts/workbench.mjs build WORKSPACE RUN_ID`，打开完整持久材料。
+助手先读取页面标记和明确提交，用 `capture-material` / `apply-material` 写回并更新同一 HTML。
+默认不启动服务，不要求用户搬运 JSON；只有宿主不支持本地 HTML 时才使用 `serve` 并复用入口。
+不要拿示例 HTML 替代实际 Run；提交后的 feedback 必须先处理，不能跳过再批准后续阶段。
 
-Generate professional PPT slides as SVG files (1280x720) through a structured multi-phase workflow with Bento Grid layouts, Claude draft generation, and Gemini quality review.
+这是 PPT Agent 的唯一主入口。先读取 `skills/ppt/SKILL.md`，再按当前 Run
+工件和断点路由；不要调用旧的 SVG/Bento/手工 PPTX 交付流程。
 
-## Agent Types
+## 当前阶段顺序
 
-- `ppt-agent:research-core`
-- `ppt-agent:content-core`
-- `ppt-agent:slide-core`
-- `ppt-agent:review-core`
+1. **请求入口**：识别意图，创建唯一 Run 并校验输入。
+2. **研究与需求锁**：公开来源、用户目标、受众、语气、预算与限制形成双锁。
+3. **素材冻结**：保存来源、数据、图片、权限、用途、哈希与缺口。
+4. **叙事与页面规格**：生成鱼骨图 HTML，锁定叙事、页面顺序、布局语义、
+   文案、数据引用和讲述信息。
+5. **Flow 05 三页低画质校准**：生成混合预览，记录七项逐页观察、问题和建议；
+   技术阻断不可人工豁免。
+6. **Flow 05 整套低画质布局**：校准批准后复用三页，逐页生成剩余页；整套核对
+   通过后写入 `layout-lock.json`。
+7. **Flow 06 最高画质图片**：从布局锁开始，先做三页最高画质校准，再逐页生成
+   原生最高质量图片与标准 4K 派生图，最后写 `final-image-lock.json`。
+8. **Flow 07 `ppt-slide`**：使用包内 ppt-slide 和共享对象绘制数据，将
+   已锁定内容、几何和独立视觉层重建为对象级可编辑 PPT。
+9. **Flow 08 交付**：可编辑整套锁重验后，按 `skills/ppt/references/delivery.md`
+   复制准确 PPTX、真实预览、备注与清单；PDF/4K 按需打包，明确接受后写交付锁。
+   安装、发布、部署和提交仍需单独授权。
 
-## Required Artifacts
+## 断点路由
 
-- `${RUN_DIR}/input.md`
-- `${RUN_DIR}/proposal.md`
-- `${RUN_DIR}/tasks.md`
-- `${RUN_DIR}/research-context.md`
-- `${RUN_DIR}/requirements.md`
-- `${RUN_DIR}/materials.md`
-- `${RUN_DIR}/outline.json`
-- `${RUN_DIR}/outline-preview.md`
-- `${RUN_DIR}/drafts/slide-{nn}.svg`
-- `${RUN_DIR}/draft-manifest.json`
-- `${RUN_DIR}/slides/slide-{nn}.svg`
-- `${RUN_DIR}/slide-status.json`
-- `${RUN_DIR}/reviews/review-{nn}.md`
-- `${RUN_DIR}/reviews/review-holistic.md`
-- `${RUN_DIR}/review-manifest.json`
-- `${RUN_DIR}/output/`
-- `${RUN_DIR}/output/index.html`
-- `${RUN_DIR}/output/speaker-notes.md`
+继续已有 Run 时执行：
 
-## Phase 1: Init
-
-1. Parse flags: `--style` (optional), `--pages` (default: `10-15`), `--run-id`.
-   Available styles are discovered from `skills/_shared/index.json` (filter resources where `domain == "style"`). Do NOT hardcode style names — read the registry.
-
-   **Style selection** (if `--style` not provided, two-step flow):
-
-   **Step 1 — Choose style group** via `AskUserQuestion` (4 options):
-   | Group | Styles | Description |
-   |-------|--------|-------------|
-   | Professional | business, minimal, notion, scientific, editorial-infographic | 商务、学术、数据驱动场景 |
-   | Creative | creative, bold-editorial, vector-illustration, sketch-notes, watercolor | 设计、营销、艺术场景 |
-   | Tech / Dark | tech, blueprint, intuition-machine, pixel-art | 技术演示、产品发布、暗色系 |
-   | Thematic | chalkboard, fantasy-animation, vintage | 教育、故事、复古主题 |
-
-   **Step 2 — Choose specific style** via `AskUserQuestion` (2-4 options from the selected group):
-   Read each candidate style's YAML, present with `preview` field showing:
-   ```
-   {name}
-   Mood: {mood first sentence}
-   Colors: ██ {primary} ██ {accent} ██ {card_bg}
-   Font: {heading_font first entry}
-   ```
-   If the group has >4 styles, split into two questions or show the top 4 most relevant to the topic.
-
-   If `--style` is explicitly provided, skip both steps.
-2. Parse `--brand-colors` flag (optional). If provided, read the brand YAML file which should contain:
-   ```yaml
-   brand:
-     primary: "#FF6900"     # Main brand color
-     secondary: "#000000"   # Secondary brand color
-     logo_text: "Mi"        # Short brand mark (2-3 chars)
-   ```
-   Merge brand colors with the selected style: brand `primary` overrides style `accent`, brand `secondary` overrides style `primary`. The plugin derives remaining tokens (card_bg, text contrast) automatically.
-   Write merged style to `${RUN_DIR}/brand-style.yaml` for downstream agents to reference.
-3. Extract `<topic>` from remaining arguments.
-4. Resolve run id:
-
-   ```bash
-   # If --run-id provided, resume existing run
-   # Otherwise derive CHANGE_ID: kebab-case from topic
-   # Examples: "ppt-ai-industry-trends", "ppt-quarterly-report"
-   # Fallback: "ppt-$(date +%Y%m%d-%H%M%S)"
-   if [[ -n "${RUN_ID_ARG}" ]]; then
-     CHANGE_ID="${RUN_ID_ARG}"
-   else
-     CHANGE_ID="ppt-${slug_from_topic}"
-   fi
-   RUN_DIR="openspec/changes/${CHANGE_ID}"
-   mkdir -p "${RUN_DIR}"
-   ```
-
-   **Resume detection** (when `--run-id` is provided): Check existing artifacts to determine the resume point:
-   - Before checking resume artifacts, delete any orphaned `${RUN_DIR}/slide-status.tmp.json`. This temp file is never authoritative and may be left behind by an interrupted atomic write.
-   - If `${RUN_DIR}/slide-status.json` exists, validate it with `python3` before trusting it. If validation fails, stop and surface the error instead of guessing resume state.
-   - Valid `slide-status.json` exists → read it, skip slides already marked `passed` or `accepted_with_warning`, and resume Phase 6 from the first incomplete slide
-   - `draft-manifest.json` exists but no valid `slide-status.json` → resume at Phase 6 start
-   - `outline.json` exists with `"approved": true` but no `draft-manifest.json` → resume at Phase 5
-   - `outline.json` exists with `"approved": false` or missing → resume at Phase 4 (re-enter Hard Stop for user approval)
-   - `materials.md` exists but no `outline.json` → resume at Phase 4
-   - `requirements.md` exists but no `materials.md` → resume at Phase 3
-   - `research-context.md` exists but no `requirements.md` → resume at Phase 2 (user confirmation)
-   - Nothing exists → start from Phase 1
-
-5. **Write OpenSpec scaffold** to `${RUN_DIR}/`:
-   - `proposal.md`: `# Change:` title, `## Why` (presentation purpose), `## What Changes` (slide deliverables), `## Impact`
-   - `tasks.md`: one numbered section per phase (Init, Research, Collection, Outline, Draft, Design, Delivery) with `- [ ]` items
-   - Mark items `[x]` as each phase completes.
-
-6. Write `${RUN_DIR}/input.md` with topic, style, page range, and flags.
-
-## Phase 2: Requirement Research (Hard Stop)
-
-1. Run background research:
-   ```text
-   Task(subagent_type="ppt-agent:research-core", prompt="run_dir=${RUN_DIR} mode=research topic=${TOPIC}")
-   ```
-   Agent uses `agent-reach` skill for web search and outputs `${RUN_DIR}/research-context.md`.
-
-2. **MANDATORY**: MUST call `AskUserQuestion` to present research findings and ask:
-   - Target audience (who will see this presentation?)
-   - Presentation purpose (inform / persuade / teach / report?)
-   - Key messages (3-5 core points to convey)
-   - Tone preference (formal / casual / inspirational / data-driven?)
-   - Any specific content requirements or constraints
-
-   Do NOT proceed until user responds.
-
-3. Write `${RUN_DIR}/requirements.md` from user answers combined with research context.
-
-## Phase 3: Material Collection (Parallel)
-
-1. Extract section topics from `${RUN_DIR}/requirements.md`.
-2. Launch parallel collection tasks in a single message (one per major section topic).
-   Each agent writes to its **own isolated file** to avoid race conditions.
-   Pass `research_context=research-context.md` so agents skip already-covered content and focus on incremental deep-dive:
-   ```text
-   Task(subagent_type="ppt-agent:research-core", name="collect-1", prompt="run_dir=${RUN_DIR} mode=collect topic=${SECTION_1} output_file=materials-${SLUG_1}.md research_context=research-context.md")
-   Task(subagent_type="ppt-agent:research-core", name="collect-2", prompt="run_dir=${RUN_DIR} mode=collect topic=${SECTION_2} output_file=materials-${SLUG_2}.md research_context=research-context.md")
-   Task(subagent_type="ppt-agent:research-core", name="collect-3", prompt="run_dir=${RUN_DIR} mode=collect topic=${SECTION_3} output_file=materials-${SLUG_3}.md research_context=research-context.md")
-   ```
-3. **Lead serially merges** all per-topic files into `${RUN_DIR}/materials.md` after all agents complete.
-   This avoids parallel append conflicts on a shared file.
-
-## Phase 4: Outline Planning (Hard Stop)
-
-1. Run outline generation:
-   ```text
-   Task(subagent_type="ppt-agent:content-core", prompt="run_dir=${RUN_DIR} mode=outline")
-   ```
-   Agent uses Pyramid Principle from `_shared/references/prompts/outline-architect.md`.
-   Outputs `${RUN_DIR}/outline.json` and `${RUN_DIR}/outline-preview.md`.
-
-2. **MANDATORY**: MUST call `AskUserQuestion` to present the outline as "digital sticky notes" view.
-   User can approve, adjust page order, add/remove sections, or change emphasis.
-   Do NOT proceed until user approves.
-
-3. **After user approves**: Set `"approved": true` in `outline.json` and write the updated file. This field is the resume guard — `--run-id` resume checks it to determine whether Phase 4 Hard Stop was completed.
-
-4. If user requests changes, re-run content-core in **revise** mode with the user's feedback:
-   ```text
-   Task(subagent_type="ppt-agent:content-core", prompt="run_dir=${RUN_DIR} mode=revise feedback=${USER_FEEDBACK}")
-   ```
-   content-core applies incremental changes to the existing `outline.json` (reorder, add, remove, modify) instead of regenerating from scratch. Then re-present the updated outline to the user for approval. Repeat until user approves.
-
-## Phase 5: Planning Draft (策划稿)
-
-1. Run draft generation:
-   ```text
-   Task(subagent_type="ppt-agent:content-core", prompt="run_dir=${RUN_DIR} mode=draft")
-   ```
-   Generates simple SVG pages: `${RUN_DIR}/drafts/slide-{nn}.svg`.
-   Outputs `${RUN_DIR}/draft-manifest.json`.
-   content-core sends `draft_slides_ready(indices=[N,N+1,N+2])` in batches of 3 as drafts complete, enabling Phase 6 pipeline overlap while conserving turn budget.
-
-## Phase 6: Design Draft (设计稿) + Gemini Review
-
-**Pipeline optimization**: Do not wait for all drafts to complete. As soon as `draft_slides_ready(indices=[...])` is received, launch slide-core for each slide in the batch. Use a sliding window of `min(3, remaining_slides)` parallel slide-core agents to balance throughput and resource usage.
-
-**Incremental progress tracking**: Maintain `${RUN_DIR}/slide-status.json` throughout Phase 6 using an atomic write protocol. After each slide completes its design→review cycle (`passed` or `accepted_with_warning`), update the full JSON object and rewrite the checkpoint atomically. Do not append raw text directly to `slide-status.json`.
-
-**Atomic write protocol**:
-1. Read `${RUN_DIR}/slide-status.json` if it exists; otherwise start from `{ "slides": {} }`.
-2. Merge/update the current slide entry in memory.
-3. Write the full JSON document to `${RUN_DIR}/slide-status.tmp.json`.
-4. Validate the temp file with `python3` (do not use `jq`; availability is not guaranteed):
-   ```bash
-   python3 -c "import json, sys; json.load(open(sys.argv[1]))" "${RUN_DIR}/slide-status.tmp.json"
-   ```
-5. If validation passes, atomically promote with: `mv "${RUN_DIR}/slide-status.tmp.json" "${RUN_DIR}/slide-status.json"` (POSIX guarantees atomicity for same-filesystem `mv`).
-6. If validation fails, delete the temp file, keep the last good `slide-status.json`, and surface an error.
-7. Resume logic (`--run-id`) MUST only read `slide-status.json`, never `.tmp.json`.
-
-Format after each successful update:
-```json
-{
-  "slides": {
-    "01": { "status": "passed", "score": 8.2, "fix_rounds": 0, "timestamp": "2026-03-21T10:30:00Z" },
-    "05": { "status": "accepted_with_warning", "score": 6.8, "fix_rounds": 2, "timestamp": "2026-03-21T10:35:00Z" }
-  }
-}
+```sh
+node skills/ppt/scripts/checkpoint.mjs <workspace> <run-id>
 ```
-On `--run-id` resume: delete any leftover `${RUN_DIR}/slide-status.tmp.json`, then read only the validated `${RUN_DIR}/slide-status.json`. Skip slides already marked `passed` or `accepted_with_warning`, and continue from the first incomplete slide.
 
-**MANDATORY**: For EVERY slide, the lead MUST run BOTH slide-core (design) AND review-core (review) before proceeding. Do NOT skip per-slide review. Do NOT jump to holistic review or Phase 7 until every slide has a `reviews/review-{nn}.md` file. Per-slide review is the core value of Phase 6 — without it, the entire dual-model architecture is wasted.
+按 `next_step` 执行对应 Skill。重要断点包括：
+`review-layout-calibration`、`validate-layout-calibration`、
+`review-full-deck-layout`、`validate-layout-lock`、
+`validate-final-render-plan`、`validate-final-image-lock`、`review-editable-ppt`、
+`validate-editable-ppt-lock`、`review-delivery-package`、`validate-delivery-lock`、
+`recover-delivery-publication`。按主技能运行时路由执行，未支持的恢复/修订仍须阻断。
 
-For each slide (or in batches):
+锁文件存在不代表审批通过；验证器必须使用当前字体、运行时、输入哈希和版本
+重新核对。遇到恢复状态、并发写锁、外部改动或未知后续锁时停止，不删除锁，
+不把旧工件当作当前批准。
 
-1. **Claude generates** final design SVG:
-   ```text
-   Task(subagent_type="ppt-agent:slide-core", prompt="run_dir=${RUN_DIR} mode=design slide_index=${N} style=${STYLE}")
-   ```
-   Applies Bento Grid layout + style tokens → `${RUN_DIR}/slides/slide-{nn}.svg`.
-   slide-core performs post-generation automated validation (XML validity, viewBox, font-size floor, safe area) before reporting completion. review-core also runs pre-review automated checks to skip expensive LLM review for trivially broken SVGs.
+## 图像调用边界
 
-2. **MANDATORY — Gemini reviews** the generated SVG (do NOT skip this step):
-   ```text
-   Task(subagent_type="ppt-agent:review-core", prompt="run_dir=${RUN_DIR} mode=review slide_index=${N}")
-   ```
-   Checks layout balance, color harmony, typography, readability, information density.
-   Outputs `${RUN_DIR}/reviews/review-{nn}.md` with typed optimization suggestions + pass/fail.
-   **This step MUST produce a review file for EVERY slide.** If review-core is not dispatched, Phase 6 is incomplete.
+- 风格未知时只生成低成本候选，用于用户选择，不烘焙正文、数据或引用。
+- 页面规格锁定后，`ppt-imagegen` 负责三页校准和整套低画质布局。
+- 最高画质生成只在 `layout-lock.json` 之后；每个 Provider 请求必须显示完整
+  提示词、目标地址、质量、尺寸、预算和 `job_hash`，绑定当前有效授权范围。
+- `PPT_AGENT_IMAGE_API_KEY` 只能由受控执行器从环境读取，不能写入输入、收据、
+  HTML、日志或审批记录。模拟图和拦截测试不能冒充真实 Provider 证据。
+- 失败、结果不明、尺寸不符或上游变化时停止重发；保留原始字节和收据。
 
-3. **Fix loop** (suggestion-type-driven routing): parse the review output and route fixes by suggestion type, not score bands:
-   1. Extract the `Suggestions JSON` array and `overall_score` from the review output.
-   2. If score >= 7.0 AND all hard gates pass AND no priority-1 suggestions → **PASS**.
-   3. If score < 7.0 OR hard gates fail OR priority-1 suggestions exist → enter fix loop.
-   4. Fix loop routes by the **highest-impact suggestion type** present (priority cascade: `full_rethink` > `layout_restructure` > `content_reduction` > `attribute_change`):
-      - `full_rethink` present → regenerate from scratch, **max 1 round**. Re-run `mode=design` **without** `fixes_json` so slide-core produces a fresh layout from the draft reference instead of patching a broken SVG.
-      - `layout_restructure` or `content_reduction` present → constrained regeneration with `fixes_json`, **max 2 rounds**.
-      - `attribute_change` only → deterministic patch with `fixes_json`, **max 1 round**.
-   5. If no suggestions but score < 7.0 → accept with warning (edge case: score fails but reviewer produced no actionable typed suggestions).
-   6. **Fallback** (no Gemini / technical-only mode) → only technical fixes (XML, viewBox, safe area, font-size), no suggestion routing. Pass/fail on hard rules only.
+## 用户审批边界
 
-   For fix rounds (`layout_restructure`, `content_reduction`, or `attribute_change`), re-run slide-core with fixes:
-   ```text
-   Task(subagent_type="ppt-agent:slide-core", prompt="run_dir=${RUN_DIR} mode=design slide_index=${N} style=${STYLE} fixes_json=${FIXES}")
-   ```
-   For regeneration (`full_rethink`), re-run without fixes:
-   ```text
-   Task(subagent_type="ppt-agent:slide-core", prompt="run_dir=${RUN_DIR} mode=design slide_index=${N} style=${STYLE}")
-   ```
-   Then re-run review-core. If still failing after max rounds, accept current version with quality note.
+研究、叙事、页面规格、三页低画质校准、整套布局锁、三页最高画质校准、整套
+最终图片、可编辑 PPT 和交付都是独立用户确认点。一个阶段的批准不自动授予
+下一个阶段权限；`layout_approved`、`final_image_approved`、`editable_ppt_approved`
+和 `delivery_approved` 不得互相推断。
 
-4. **Pre-holistic verification gate**: Before launching holistic review, the lead MUST verify that `reviews/review-{nn}.md` exists for EVERY slide in the deck. Count the review files and compare against the total slide count. If any per-slide review is missing, go back and dispatch review-core for the missing slides. Do NOT proceed to holistic review with incomplete per-slide reviews.
+## 当前未完成能力
 
-5. **Holistic deck review** (after ALL individual slides have reviews):
-   ```text
-   Task(subagent_type="ppt-agent:review-core", prompt="run_dir=${RUN_DIR} mode=holistic")
-   ```
-   Evaluates cross-slide consistency using the 5-Dimension Evaluation Framework (Visual Rhythm, Color Story, Narrative Arc, Style Consistency, Pacing) from `reviewer.md`.
-   Outputs `${RUN_DIR}/reviews/review-holistic.md` with `deck_coordination` type suggestions only.
-
-   **Holistic fix flow** (advisory — does not block delivery):
-   1. Parse `deck_coordination` suggestions from `review-holistic.md`.
-   2. Filter to **priority-1** suggestions only (must-fix for coherence).
-   3. Group priority-1 suggestions by `slides_affected`.
-   4. For each affected slide with priority-1 suggestions:
-      - Extract the relevant `deck_coordination` details (e.g., "normalize title to 34px", "replace non-token color").
-      - Re-dispatch `slide-core` with `fixes_json` containing only the `attribute_change` or `layout_restructure` equivalents derived from the `deck_coordination` suggestion.
-   5. After all affected slides are re-generated, **re-run holistic review once** (max 1 holistic re-run):
-      ```text
-      Task(subagent_type="ppt-agent:review-core", prompt="run_dir=${RUN_DIR} mode=holistic")
-      ```
-   6. If holistic score >= 7 after re-run → record as passed. If still < 7 → accept with advisory note. Do NOT re-run again.
-   7. Priority-2 and priority-3 suggestions are reported in `review-holistic.md` for the user to review but are NOT auto-fixed.
-
-5. **Write review manifest** (`${RUN_DIR}/review-manifest.json`):
-   After holistic review completes, the lead **aggregates from `slide-status.json`** and appends holistic results into the final checkpoint artifact. Do not re-parse individual `reviews/review-{nn}.md` files — all per-slide scores and statuses are already in `slide-status.json`:
-   ```json
-   {
-     "total_slides": 12,
-     "review_engine": "gemini" | "technical-validation-only",
-     "slides": [
-       {
-         "index": 1,
-         "file": "slides/slide-01.svg",
-         "final_score": 8.2,
-         "fix_rounds": 0,
-         "status": "passed",
-         "scores": {
-           "layout": 8, "color": 9, "typography": 8, "readability": 8, "density": 8
-         }
-       },
-       {
-         "index": 5,
-         "file": "slides/slide-05.svg",
-         "final_score": 6.8,
-         "fix_rounds": 2,
-         "status": "accepted_with_warning",
-         "scores": { "layout": 7, "color": 7, "typography": 7, "readability": 6, "density": 7 },
-         "warning": "Readability at gate threshold after 2 fix rounds"
-       }
-     ],
-     "holistic": {
-       "score": 7.5,
-       "status": "passed",
-       "issues": []
-     },
-     "summary": {
-       "passed": 10,
-       "accepted_with_warning": 2,
-       "avg_score": 7.8
-     }
-   }
-   ```
-   This manifest serves as the quality gate record between Phase 6 and Phase 7. Phase 7 reads it to determine which slides to deliver and to generate the quality summary.
-
-## Phase 7: Delivery (Hard Stop)
-
-1. **Read review manifest** (`${RUN_DIR}/review-manifest.json`) to determine delivery scope and quality status.
-
-2. Collect all final SVGs into `${RUN_DIR}/output/`:
-   ```bash
-   mkdir -p "${RUN_DIR}/output"
-   cp "${RUN_DIR}/slides/"*.svg "${RUN_DIR}/output/"
-   ```
-
-3. **Generate HTML preview page** (`${RUN_DIR}/output/index.html`):
-   1. Read the template from `skills/_shared/assets/preview-template.html` (relative to plugin root).
-   2. Read `${RUN_DIR}/outline.json` to extract slide titles for labels.
-   3. Replace template placeholders:
-      - `{{TITLE}}` → presentation title from outline.json (e.g. "新一代小米SU7发布会")
-      - `{{LOGO}}` → short brand mark (2-3 chars, e.g. "Mi", "PPT")
-      - `{{ACCENT_COLOR}}` → style accent color hex (from style YAML, e.g. `#FF6900`)
-      - `{{SLIDES_JSON}}` → JSON array of slide objects:
-        ```json
-        [
-          { "file": "slide-01.svg", "label": "封面 — 主标题" },
-          { "file": "slide-02.svg", "label": "第二页标题" }
-        ]
-        ```
-        Build labels from `outline.json`: use each page's `title` field. For the cover page use `cover.title`, for the end page use `end_page.title`.
-   4. Write the populated HTML to `${RUN_DIR}/output/index.html`.
-
-   The HTML preview supports three viewing modes:
-   - **Gallery**: thumbnail grid, click any slide to present
-   - **Scroll**: vertical full-width scroll through all slides
-   - **Present**: fullscreen presentation with keyboard navigation
-
-   Navigation: click left/right half of the screen or use `←→` keys to navigate slides in presentation mode.
-   Keyboard shortcuts: `P` present / `G` gallery / `S` scroll / `F` fullscreen / `N` notes / `Esc` exit
-
-4. **Generate speaker notes** (`${RUN_DIR}/output/speaker-notes.md`):
-   Read `${RUN_DIR}/outline.json` and extract all `notes` fields. Format as a markdown document indexed by slide number:
-   ```markdown
-   # Speaker Notes: {presentation_title}
-
-   ## Slide 01: {title}
-   **Talking Points:**
-   - Point 1
-   - Point 2
-
-   **Transition:** "Now let's look at..."
-   **Time:** ~2 minutes
-
-   ---
-   ## Slide 02: {title}
-   ...
-   ```
-   Include total estimated presentation time at the bottom.
-
-5. **Open preview** in the user's default browser (platform-adaptive):
-   ```bash
-   # macOS
-   open "${RUN_DIR}/output/index.html"
-   # Linux
-   xdg-open "${RUN_DIR}/output/index.html"
-   # Windows (WSL / Git Bash)
-   start "${RUN_DIR}/output/index.html"
-   ```
-   Detect platform via `$OSTYPE` or `uname` and use the appropriate command.
-
-6. Print final summary (sourced from `review-manifest.json`):
-   - Total slides generated
-   - Style applied
-   - Review engine used (Gemini / Claude self-review)
-   - Quality scores per slide: index, score, status, fix rounds
-   - Slides with warnings (accepted_with_warning) highlighted
-   - Holistic review score
-   - Average quality score
-   - File paths to output SVGs
-   - Preview URL: `${RUN_DIR}/output/index.html`
-   - Resume command: `/ppt-agent:ppt --run-id=${CHANGE_ID}`
-
-## Quality Gates
-
-- Weighted score >= 7.0 per slide with hard gates: Layout >= 6, Readability >= 6
-- No Critical issues (text overflow, broken layout)
-- Suggestion-type-driven fix routing: full_rethink (1 round regenerate), layout_restructure/content_reduction (2 rounds), attribute_change (1 round patch)
-- All SVGs must be valid 1280x720
-- Holistic deck coherence score >= 7 (advisory, does not block delivery)
-
-## Fallback Rules
-
-- If research fails, continue with user-provided requirements only and mark confidence downgrade.
-- If material collection partially fails, continue with available materials.
-- If a slide review fails after 2 fix rounds, accept with quality warning in delivery summary.
-- If Gemini is unavailable, review-core performs **technical validation only** — hard-rule checks (XML validity, viewBox, font-size, safe area, WCAG contrast, style tokens) with pass/fail. **No aesthetic scores and no optimization suggestions are produced.** The fix loop does not trigger for technical-only reviews. Slides pass if all Critical/Major hard rules pass. This is an honest degradation — aesthetic optimization requires cross-model review. See `skills/gemini-cli/SKILL.md` Fallback Strategy for the canonical policy.
+真实 Provider 最高画质能力、画质和费用仍缺生产证据。Flow 06 已有视觉层执行原型，
+并已支持无指定数据/素材页面的精确文案与引用合成、最终校准及像素重验锁；
+Flow 07 已有原生文字/独立视觉对象重建、真实 Office 渲染与整套锁，Flow 08 已有
+本地打包、恢复与交付锁。复杂数据/Logo/素材合成、自动修复、浏览器/PowerPoint
+实机验收、受控重开已接受交付和安装发布尚未完成。不得用测试决定冒充业务批准。

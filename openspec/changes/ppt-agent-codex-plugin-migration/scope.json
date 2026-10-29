@@ -3,7 +3,19 @@
   "change_id": "ppt-agent-codex-plugin-migration",
   "stage": "development",
   "allowed_roots": [
-    "src"
+    ".codex-plugin",
+    ".agents/plugins",
+    "skills",
+    "tests",
+    "scripts",
+    ".ci/80-server",
+    "release",
+    ".github/ISSUE_TEMPLATE",
+    "README.md",
+    "AGENTS.md",
+    "CHANGELOG.md",
+    "llmdoc",
+    "openspec/changes/ppt-agent-codex-plugin-migration"
   ],
   "denied_roots": [
     ".git",
@@ -23,7 +35,7 @@
     "rename": false
   },
   "prototype_sources": [
-    "openspec/changes/ppt-agent-codex-plugin-migration/prototype/artifact/index.html"
+    "openspec/changes/ppt-agent-codex-plugin-migration/prototype/component/component-map.md"
   ],
   "expires_when": "verification_started"
 }

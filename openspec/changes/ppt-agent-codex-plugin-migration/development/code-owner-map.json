@@ -2,8 +2,105 @@
   "schema_version": 1,
   "owners": [
     {
-      "path": "openspec/changes/ppt-agent-codex-plugin-migration",
-      "owner": "specnav"
+      "owner": "lead",
+      "task_id": "001-request-intake",
+      "paths": [
+        ".codex-plugin/plugin.json",
+        ".agents/plugins/marketplace.json",
+        "skills/ppt",
+        "tests/intake.test.mjs"
+      ]
+    },
+    {
+      "owner": "lead",
+      "task_id": "002-evidence-brief",
+      "paths": [
+        "skills/ppt-research",
+        "skills/ppt",
+        "tests/research.test.mjs"
+      ]
+    },
+    {
+      "owner": "lead",
+      "task_id": "003-style-selection",
+      "paths": [
+        "skills/ppt-imagegen",
+        "tests/imagegen.test.mjs"
+      ]
+    },
+    {
+      "owner": "lead",
+      "task_id": "004-material-pack",
+      "paths": [
+        "skills/ppt-content",
+        "tests/material.test.mjs"
+      ]
+    },
+    {
+      "owner": "lead",
+      "task_id": "005-narrative-fishbone",
+      "paths": [
+        "skills/ppt-content",
+        "skills/_shared/scripts/serve-review.mjs",
+        "tests/narrative.test.mjs"
+      ]
+    },
+    {
+      "owner": "lead",
+      "task_id": "006-layout-preview",
+      "paths": [
+        "skills/ppt-imagegen",
+        "tests/layout.test.mjs"
+      ]
+    },
+    {
+      "owner": "lead",
+      "task_id": "007-final-images",
+      "paths": [
+        "skills/ppt-imagegen",
+        "tests/final-images.test.mjs"
+      ]
+    },
+    {
+      "owner": "lead",
+      "task_id": "008-editable-ppt",
+      "paths": [
+        "skills/ppt-slide",
+        "tests/editable-ppt.test.mjs"
+      ]
+    },
+    {
+      "owner": "lead",
+      "task_id": "009-delivery-package",
+      "paths": [
+        "skills/_shared/scripts",
+        "tests/delivery.test.mjs"
+      ]
+    },
+    {
+      "owner": "lead",
+      "task_id": "010-governed-release",
+      "paths": [
+        ".ci/80-server",
+        "release",
+        "skills/_shared/scripts",
+        "tests/release.test.mjs",
+        "README.md",
+        "AGENTS.md",
+        "CHANGELOG.md",
+        "llmdoc"
+      ]
+    },
+    {
+      "owner": "lead",
+      "task_id": "011-post-release",
+      "paths": [
+        ".github/ISSUE_TEMPLATE",
+        "release",
+        "skills/_shared/scripts",
+        "tests/operations.test.mjs"
+      ]
     }
-  ]
+  ],
+  "shared_write_policy": "serial and reviewed by the lead; no concurrent writers"
 }

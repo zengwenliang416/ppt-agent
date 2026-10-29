@@ -33,7 +33,7 @@ confirmed flows require them.
 - **WHEN** a user requests a new deck and approves requirements, narrative,
   page specifications, layout, and calibration
 - **THEN** the workflow creates every phase artifact in order
-- **AND** delivery runs only after the review manifest passes its gate
+- **AND** delivery runs only after the current editable-PPT lock and its referenced files pass validation
 
 #### Scenario: Resume respects approval and accepted slides
 
@@ -222,21 +222,22 @@ caller's current working directory.
 
 ### Requirement: Delivery validates gates and replaces output atomically
 
-Delivery MUST reject malformed SVG, a missing or stale page-spec lock, missing
-or inconsistent review evidence, and non-canonical slide naming. Final output
-SHALL replace the prior valid output only after staged artifacts pass
-validation.
+Delivery MUST consume the current Flow 07 editable-PPT lock, exact approved
+PPTX, reconstructed previews and approved notes. It MUST reject stale upstream
+locks, missing reconstruction evidence, hash mismatches and incomplete requested
+outputs. It SHALL copy the PPTX byte-for-byte, and replace prior valid output
+only after the complete staged package passes validation.
 
 #### Scenario: Invalid input preserves prior output
 
-- **WHEN** a malformed SVG or missing review artifact is supplied to delivery
+- **WHEN** a stale editable-PPT lock or missing reconstruction artifact is supplied to delivery
 - **THEN** the command exits non-zero without writing a successful delivery manifest
 - **AND** an existing valid `output/` directory remains unchanged
 
 #### Scenario: Valid input produces complete deliverables
 
 - **WHEN** a representative approved and reviewed run is delivered with the default format
-- **THEN** SVG, HTML preview, speaker notes, PPTX, and delivery manifest are present
+- **THEN** reconstructed-preview HTML, approved speaker notes, the byte-identical editable PPTX, and delivery manifest are present
 - **AND** the manifest records successful validation of every required output
 
 ### Requirement: Codex marketplace installation is verifiable

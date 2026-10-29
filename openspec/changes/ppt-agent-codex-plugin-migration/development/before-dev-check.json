@@ -1,10 +1,15 @@
 {
   "schema_version": 1,
   "active_change": "ppt-agent-codex-plugin-migration",
-  "status": "blocked",
-  "ok": false,
-  "checked_at": "2026-08-28T09:00:35.470Z",
-  "blockers": [
-    "Replace this scaffold after requirements, prototype, and scope gates are verified."
-  ]
+  "status": "passed",
+  "ok": true,
+  "checked_at": "2026-09-05T13:03:38.962Z",
+  "baseline_commit": "06d8d17",
+  "checks": [
+    "Requirements and component-seam prototype source are present and previously validated.",
+    "HEAD tracks every checklist identity; eleven task packets preserve complete ownership.",
+    "Scope references the approved component map and plugin paths instead of the absent HTML scaffold.",
+    "Final 134-assertion baseline preserves the earlier freeze as history; no assertion was marked passing."
+  ],
+  "blockers": []
 }

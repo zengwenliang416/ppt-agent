@@ -1,7 +1,7 @@
 {
   "schema": "specnav.codegraph.status.v1",
   "ok": true,
-  "generated_at": "2026-09-05T06:17:47.022Z",
+  "generated_at": "2026-09-05T13:27:57.783Z",
   "project_root": "/Volumes/zwl/open_sources/ppt-agent",
   "active_change": "ppt-agent-codex-plugin-migration",
   "policy": {

@@ -1,94 +1,35 @@
-# PPT Agent Plugin
+# PPT Agent 项目工作约定
 
-Always answer in Chinese (Simplified).
+使用简体中文；称用户为“老大”。
 
-<available-skills>
+## 当前入口
 
-| Skill             | Trigger                                                                   | Description                                                              |
-| ----------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `/ppt-agent:ppt`  | "PPT", "slides", "幻灯片", "做个PPT", "slide deck", "演示文稿", "做演示" | PPT slide generation workflow: init → research → outline → design → delivery |
-| `agent-reach`     | "search Twitter/Reddit/YouTube", "read this URL", "搜索", "查一下"        | Self-contained multi-platform search & read (zero external dependencies) |
+主技能是 `skills/ppt/SKILL.md`。真实制作任务先读取
+`skills/ppt/references/workbench.md`，生成并打开对应 Run 的持久 HTML 画布。
+`build` 生成完整可评审材料，浏览器保存勾选和批注，“保存材料”将记录带入 HTML。
+助手读取页面中的明确提交记录，以 `capture-material` / `apply-material` 保存并应用，
+之后更新同一材料。默认不启动服务；宿主无法打开本地 HTML 时可用 `serve`，复用现有入口。
+不把浏览器草稿当作批准，不让用户手动搬运 JSON，不按阶段频繁启停服务。
 
-</available-skills>
+当前只维护新流程。不得调用旧 SVG/Bento/Gemini 七阶段制作链路，不增加旧
+outline、缺失页面设计或旧锁的兼容分支，不自动迁移历史任务。历史文件保留，
+新任务必须满足当前数据合同。
 
-## Available Commands
+## 数据与批准
 
-- `/ppt-agent:ppt`: End-to-end PPT slide generation workflow.
+- Run 是唯一事实源；页面设计、文字、结构对象、图像和审批分别保留哈希与历史。
+- 预览、最终合成和可编辑 PPT 使用共享 structured_scene；不得重复推导几何或字号。
+- 文字、数值、流程图、表格和连接线由结构化对象绘制；图片模型只负责无文字视觉层。
+- 用户明确决定才能写阶段批准。未处理的退回意见阻断批准，不能删除锁绕过。
+- 开发、测试和模拟决定不构成真实作品验收；发布权限独立。
+- 保留已有未提交工作、用户材料与失败证据，不自动重发结果不明的 Provider 请求。
 
-## Workflow Phases
+## 工程验证
 
-1. Init: Parse arguments, create `openspec/changes/<run_id>/`.
-2. Requirement Research (Hard Stop): Background search + user clarification.
-3. Material Collection (Parallel): Per-section deep search.
-4. Outline Planning (Hard Stop): Pyramid Principle outline + user approval.
-5. Planning Draft: Simple SVG pages per slide (per-slide signaling enables Phase 6 pipeline).
-6. Design Draft + Gemini Review: Bento Grid SVG generation + quality review loop.
-7. Delivery (Hard Stop): Collect final SVGs + HTML preview + summary.
+运行 `node scripts/verify-plugin.mjs NEW_OUTPUT_DIRECTORY`。
+该入口设置显式字体、可信 Python/Node 依赖并开启真实 Office 测试；禁止把
+`tests/demo-*.mjs` 当作自动结束的回归套件。浏览器测试使用隔离的临时输出。
+测试和安装结果分别报告。正式交付遵循 `skills/ppt/references/delivery.md`。
 
-## Agent Types
-
-- `ppt-agent:research-core` — requirement research + material collection
-- `ppt-agent:content-core` — outline planning + planning draft
-- `ppt-agent:slide-core` — design SVG generation with Bento Grid
-- `ppt-agent:review-core` — Gemini-powered SVG layout & aesthetic optimization
-
-All agents are spawned via `Task()` calls. No Agent Team required — agents communicate only with the lead orchestrator via `SendMessage` (heartbeat, ready, error signals), not with each other directly.
-
-## Skill Invocation Conventions
-
-- `ppt-agent:research-core` uses `agent-reach` skill for web search (self-contained, no external installer needed — probes and uses whatever upstream tools are available on the machine).
-- `ppt-agent:review-core` invokes `ppt-agent:gemini-cli` for SVG layout & aesthetic optimization. Gemini's raw outputs (`gemini-raw-*.md`) are preserved as intermediate artifacts in `${RUN_DIR}/reviews/`.
-- Prompt references are in `skills/_shared/references/prompts/`.
-- Style tokens are in `skills/_shared/references/styles/`. Available styles are discovered from `skills/_shared/index.json` (domain=style).
-- HTML preview template is in `skills/_shared/assets/preview-template.html`.
-- `outline.json` schema is defined in `skills/_shared/references/prompts/outline-architect.md` (single source of truth).
-- Optimization fallback policy is defined in `skills/gemini-cli/SKILL.md` (single source of truth). When Gemini is unavailable, the workflow degrades to technical validation only — hard-rule checks continue, but aesthetic optimization is not faked.
-- Brand color override is supported via `--brand-colors=<path>` flag. Brand styles are written to `${RUN_DIR}/brand-style.yaml`.
-
-## HTML Preview Template
-
-The delivery phase generates an interactive `index.html` alongside the SVG files. The template uses 4 placeholders:
-
-| Placeholder | Source | Example |
-|-------------|--------|---------|
-| `{{TITLE}}` | `outline.json` title | `新一代小米SU7发布会` |
-| `{{LOGO}}` | Short brand mark (2-3 chars) | `Mi`, `PPT` |
-| `{{ACCENT_COLOR}}` | Style YAML accent hex | `#FF6900` |
-| `{{SLIDES_JSON}}` | JSON array from outline.json | `[{"file":"slide-01.svg","label":"封面"}]` |
-
-Preview modes: Gallery (thumbnail grid) / Scroll (vertical) / Present (fullscreen).
-Navigation: click left/right half of screen or `←→` keys to navigate slides.
-Keyboard: `P` present / `G` gallery / `S` scroll / `F` fullscreen / `N` notes / `Esc` exit.
-
-## Quality Gates
-
-When Gemini review is available:
-
-- Layout score >= 7/10
-- No critical review issues
-- Maximum 2 fix rounds per slide
-- All slides must be valid SVG 1280x720
-
-When Gemini is unavailable:
-
-- Fall back to technical validation only
-- Enforce XML validity, `viewBox`, font-size floor, safe area, contrast, and style-token compliance
-- Skip aesthetic scoring and fix suggestions
-
-## Output Directory
-
-- `research-context.md`
-- `requirements.md`
-- `materials.md`
-- `outline.json` + `outline-preview.md`
-- `drafts/slide-{nn}.svg`
-- `draft-manifest.json`
-- `slides/slide-{nn}.svg`
-- `slide-status.json` — per-slide incremental progress (enables `--run-id` resume)
-- `reviews/review-{nn}.md`
-- `reviews/review-holistic.md`
-- `review-manifest.json` — Phase 6→7 quality gate checkpoint
-- `output/` — final deliverables:
-  - `slide-{nn}.svg` — final design SVGs
-  - `index.html` — interactive HTML preview page
-  - `speaker-notes.md` — extracted presenter notes and timing guide
+默认不委派。需要委派时只分配明确独立的工作，不自行建立并行审批或发布路径。
+用户授权本地实现不自动授权 commit、push、发布、部署或归档。

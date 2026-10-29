@@ -1,0 +1,61 @@
+{
+  "schema_version": "2.0.0",
+  "name": "ppt",
+  "title": "PPT Agent",
+  "job_to_be_done": "处理演示文稿/PPT/slide deck 的新建、风格探索、素材准备、审查、修改、续做和交付请求。先检查当前工作区并按证据路由，不直接跳过需求、页面、布局、图像或交付审批。普通图片创作和一般文档写作不使用此技能。",
+  "trigger_surface": {
+    "description": "处理演示文稿/PPT/slide deck 的新建、风格探索、素材准备、审查、修改、续做和交付请求。先检查当前工作区并按证据路由，不直接跳过需求、页面、布局、图像或交付审批。普通图片创作和一般文档写作不使用此技能。",
+    "should_trigger": [
+      "处理演示文稿/PPT/slide deck 的新建、风格探索、素材准备、审查、修改、续做和交付请求。先检查当前工作区并按证据路由，不直接跳过需求、页面、布局、图像或交付审批。普通图片创作和一般文档写作不使用此技能。"
+    ],
+    "should_not_trigger": [],
+    "edge_cases": []
+  },
+  "workflow": {
+    "steps": [
+      "Understand the request.",
+      "Execute the main task.",
+      "Validate the result."
+    ],
+    "decision_points": [],
+    "failure_modes": []
+  },
+  "resources": {
+    "references": [
+      "references/delivery.md",
+      "references/narrative-revisions.md",
+      "references/runtime-routing.md",
+      "references/workflow.md"
+    ],
+    "scripts": [],
+    "assets": [],
+    "reports": [
+      "reports/output_quality_scorecard.md"
+    ]
+  },
+  "eval_plan": {
+    "trigger": [],
+    "output": [],
+    "adversarial": [],
+    "baseline": "without_skill"
+  },
+  "risk": {
+    "output_risk": "low",
+    "execution_risk": "low",
+    "trust_boundary": "team"
+  },
+  "governance": {
+    "owner": "PPT Agent maintainer",
+    "maturity": "production",
+    "review_cadence": "per-release",
+    "review_due": ""
+  },
+  "targets": [
+    "openai"
+  ],
+  "source_files": [
+    "SKILL.md",
+    "manifest.json",
+    "agents/interface.yaml"
+  ]
+}
