@@ -7,6 +7,7 @@ import { validateLayoutCompositionInWriter } from './layout-compose.mjs';
 import { readReviewState, evaluateLayoutReviews, persistReviewOperationInWriter, calibrationChecks } from './layout-calibration.mjs';
 import { withLayoutReadPass } from './layout-read-pass.mjs';
 import { assertNoWorkbenchMarks } from '../../_shared/scripts/workbench-feedback.mjs';
+import { readLayoutPreparationArtifacts } from '../../_shared/scripts/layout-preparation-artifacts.mjs';
 
 const ownFile = fileURLToPath(import.meta.url);
 const sha = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
@@ -19,6 +20,7 @@ async function readFullDeckSnapshot(workspace, runId, options) {
   const root = await runDirectory(workspace, runId), active = await readJson(root, fullDirectory + '/state.json');
   await assertNoWorkbenchMarks(root, 'layout');
   const prepared = await validateFullDeckPlanInWriter(workspace, runId, active.plan_hash, options);
+  const artifacts = await readLayoutPreparationArtifacts(root, { full: true });
   const base = fullPlanDirectory(prepared.plan_hash), reviewDirectory = base + '/review';
   const selection = await optionalJson(root, base + '/composition-state.json');
   if (selection) assert(selection.schema_version === 1 && selection.preparation_hash === prepared.plan_hash && record(selection.pages) &&
@@ -27,7 +29,10 @@ async function readFullDeckSnapshot(workspace, runId, options) {
   for (const id of prepared.plan.page_ids) {
     const calibrated = prepared.plan.calibration_pages.find(p => p.page_id === id);
     const entry = calibrated ?? (selection && Object.hasOwn(selection.pages, id) ? selection.pages[id] : null);
-    if (!entry) { sourcePages.push({ page_id: id, status: 'missing' }); continue; }
+    if (!entry) {
+      const preparation = artifacts.pages.find(p => p.page_id === id);
+      sourcePages.push({ page_id: id, status: 'missing', preparation, issues: preparation?.issues ?? [] }); continue;
+    }
     assert(sha(entry.composition_hash) && sha(entry.manifest_hash), 'invalid-full-deck-composition-entry');
     const manifest = await readJson(root, 'imagegen/layout/compositions/' + entry.composition_hash + '/manifest.json');
     assert(hash(manifest) === entry.manifest_hash && manifest.input.visual_input.page_id === id, 'full-deck-composition-selection-changed');
@@ -38,7 +43,7 @@ async function readFullDeckSnapshot(workspace, runId, options) {
     }
     sourcePages.push({ page_id: id, status: 'needs-review', composition_hash: entry.composition_hash,
       manifest_hash: entry.manifest_hash, composite_hash: manifest.hashes.composite, fixture: manifest.basis.fixture,
-      calibration_reused: Boolean(calibrated), issues: manifest.issues });
+      calibration_reused: Boolean(calibrated), issues: manifest.issues, source_evidence: manifest.recipe.source_evidence ?? [] });
   }
   const state = await readReviewState(root, reviewDirectory);
   const policyHash = hash({ checks: calibrationChecks, sources: [

@@ -13,10 +13,10 @@ const text = x => typeof x === 'string' && x.trim().length > 0 && x.length <= 20
 const id = x => typeof x === 'string' && /^[a-z0-9][a-z0-9-]{0,79}$/.test(x);
 const sha = x => typeof x === 'string' && /^[a-f0-9]{64}$/.test(x);
 const emptyState = () => ({ schema_version: 1, revision: 0, pages: {}, issues: {} });
-export const calibrationChecks = ['style_match', 'glyph_coverage', 'visual_no_text_or_logos', 'visual_safe_regions',
+export const calibrationChecks = ['style_match', 'glyph_coverage', 'exact_text_numbers_citations', 'visual_safe_regions',
   'copy_and_citations', 'readability_contrast', 'geometry_and_hierarchy'];
 const reviewTasks = new Set(['style-and-font-coverage-review-required', 'visual-content-review-required',
-  'composition-contrast-and-layout-review-required', 'provider-near-aspect-normalized']);
+  'composition-contrast-and-layout-review-required', 'full-page-content-review-required', 'provider-near-aspect-normalized']);
 
 function validChecks(checks) {
   return record(checks) && hash(Object.keys(checks).sort()) === hash([...calibrationChecks].sort()) &&
@@ -128,7 +128,11 @@ export async function calibrationSnapshotInWriter(workspace, runId, options) {
 export function evaluateLayoutReviews(sourcePages, state, policyHash, selectionHash) {
   const issues = [];
   const pages = sourcePages.map(page => {
-    if (page.status === 'missing') { issues.push('composition-missing:' + page.page_id); return { ...page, review_status: 'missing' }; }
+    if (page.status === 'missing') {
+      const blockers = ['composition-missing', ...(page.issues ?? [])];
+      issues.push('composition-missing:' + page.page_id, ...(page.issues ?? []).map(issue => page.page_id + ':' + issue));
+      return { ...page, blockers, review_status: 'missing' };
+    }
     const blockers = page.issues.filter(issue => !reviewTasks.has(issue));
     const review = Object.hasOwn(state.pages, page.page_id) ? state.pages[page.page_id] : null;
     const current = review?.composition_hash === page.composition_hash && review.policy_hash === policyHash;

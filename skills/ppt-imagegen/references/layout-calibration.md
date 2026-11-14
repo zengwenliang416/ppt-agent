@@ -16,9 +16,11 @@ node <imagegen-skill>/scripts/layout-calibration.mjs record WORKSPACE RUN_ID OPE
 ```
 
 `review` writes imagegen/layout/smoke/calibration-review.html and companion JSON.
-It is a static snapshot, not a live approval form. Show its exact three images and
-snapshot_hash, collect feedback in conversation, then record through the CLI.
-Regenerate after changes. `inspect` recomputes without publishing files or calls.
+It is a static evidence snapshot; the persistent workbench is the user
+interaction surface. Show the exact three model pages and snapshot_hash there,
+collect the user's real observations and explicit submissions, then apply the
+records through the supported material/CLI path. Regenerate after changes.
+`inspect` recomputes without publishing files or calls.
 
 Every operation has schema_version=1, actor=user, actual timestamp,
 user_message_ref, reason, type, target_id, value and before_hash matching the
@@ -26,7 +28,7 @@ current snapshot_hash. These bounded JSON inputs must not contain credentials.
 
 - `review-page`: target_id is a present page; value has composition_hash and checks.
   All seven checks need result=pass or fail and a nonempty evidence_ref identifying
-  the actual observation: style_match, glyph_coverage, visual_no_text_or_logos,
+  the actual observation: style_match, glyph_coverage, exact_text_numbers_citations,
   visual_safe_regions, copy_and_citations, readability_contrast, geometry_and_hierarchy.
 - `add-issue`: target_id is a present page or deck; value has a unique issue_id,
   kind=issue or suggestion, category, observation, desired_outcome and regions.
@@ -40,8 +42,11 @@ current snapshot_hash. These bounded JSON inputs must not contain credentials.
 Observations bind composition and policy hashes. New images/policies make them
 stale; fail cannot become pass on the same composition. Suggestions remain visible
 and nonblocking. Issues block until resolved; another target change reopens them.
-Only style/font coverage, visual-content review and composition contrast/layout
-review are human tasks. Missing pages, fixtures, corrupt bytes, stale dependencies,
+Exact text, numbers, units, table cells and citations must be checked against
+approved semantic content; model output is not the content authority. Typos,
+omissions and changed values become Issues and require a new image version, not
+a local glyph overlay or an edit to the source. Style/font coverage and
+contrast/layout also require actual human observations. Missing pages, fixtures, corrupt bytes, stale dependencies,
 size mismatch and unimplemented data/asset layers are non-waivable blockers.
 Passing observations or rewriting manifest issue lists cannot override them.
 
@@ -57,7 +62,8 @@ Approve input wraps `decision`: scope=layout-calibration, decision=approve,
 approved_by=user, approved_at, user_message_ref, approve_calibration=true and the
 displayed snapshot_hash. Exactly three current nonfixture compositions, passing
 observations and no blockers are required. Identical decisions are idempotent.
-The smoke manifest/approval bind preparation, compositions, manifests, pixels,
+The smoke manifest/approval bind full-page pipeline mode, preparation, model-page
+compositions, manifests, pixels,
 checks, state, policy, generation and validator code. Validation reconstructs
 all evidence including the immutable manifests/<manifest_hash>.json history;
 old approved manifests remain available after reopening and reapproval. It checks
@@ -77,7 +83,9 @@ Reopen archives the old lock, writes a new epoch, then clears active approval.
 An interruption after epoch writing invalidates the old approval; retry the same
 reopen against that retained lock. Never delete a possibly live writer marker.
 The epoch changes snapshot_hash and rejects old approval replay. Unchanged page
-observations remain reusable; changed pages need review. History stays intact.
+observations within the same pipeline remain reusable; changed pages or a changed
+pipeline require fresh review. Old visual-layer/no-text checks cannot approve
+full-page-text-v1. History stays intact.
 Neither reopen nor calibration approval sends or authorizes any Provider request.
 
 ## Evidence Boundary

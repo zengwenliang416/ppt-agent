@@ -18,8 +18,11 @@ through the available question tool, one unresolved question at a time.
 After three preferences, the lead proposes 4-6 direction records. They must differ
 in composition and imagery, not only color. Each has candidate_id, name, rationale,
 composition, imagery, density (low/medium/high), allowed/forbidden element arrays
-and a validated layout system. Choose fonts from available licensed local fonts;
-the candidate request cannot prove font coverage. Use one identical representative
+and a validated layout system. The independent presentation typography policy defaults
+to Chinese Microsoft YaHei and English SimHei (黑体); retain these families across
+directions unless an explicit exception is recorded in system.typography with a reason.
+Reference rendering uses an available licensed font and discloses any substitution;
+the candidate request cannot prove font coverage or exact model glyphs. Use one identical representative
 sample {title,body} across all candidates; no private source documents are uploaded.
 
 ## Candidate Diversity
@@ -90,6 +93,24 @@ policy may be deterministically normalized to the requested size, with original
 dimensions, hashes and derived-image policy recorded and revalidated. Larger
 aspect deviations or exact-aspect size mismatches still block selection. Fixture mode is restricted to loopback and cannot be approved.
 
+## Explicit Retry Of Uncertain Transport
+
+When a user explicitly authorizes new attempts despite possible duplicate charges,
+`retry-plan WORKSPACE RUN_ID INPUT_JSON` prepares one bounded retry plan with
+`candidate_ids`. Only initial `provider-transport-uncertain` attempts without
+retained original bytes qualify. The plan binds the original authorization,
+state, request payload, current code and budget. Other changed provider code
+blocks preparation; successful candidates and all initial records remain intact.
+The lead records the user's actual decision with scope `style-preview-retry`,
+`plan_hash`, `retry_hash`, ordered `candidate_ids`, `max_requests`, `max_cost`,
+`data_scope`, `acknowledge_duplicate_charge: true` and, for unknown prices,
+`acknowledge_unknown_cost: true`. Execute each authorized candidate with
+`retry-execute WORKSPACE RUN_ID DECISION_JSON CANDIDATE_ID`.
+Each separate retry preserves its authorization and result under
+`imagegen/style/retry/`; an uncertain retry is never automatically repeated.
+The original style review revalidates retry lineage and uses successful retry
+images without rewriting the first attempts. This is not style approval.
+
 ## Selection And Downstream
 
 For an explicit request to replace an unapproved candidate set, use
@@ -101,7 +122,19 @@ archives the full prior style directory under `imagegen/style-history/<old hash>
 and records the revision. It makes no provider calls or style approvals. Bind
 execution authorization to the new plan before generating. Existing style locks,
 downstream work, pending dispatched/failed attempts, or stale revision requests
-block this operation. A crash during the directory swap requires inspecting the
+block this operation. The narrowly scoped exception is an original
+`provider-transport-uncertain` attempt with a separately authorized, fully
+validated successful retry. An explicit revision decision must acknowledge
+that the original outcome remains unknown and bind each original state hash and
+retry receipt hash in candidate order. The complete old directory is retained;
+no original status is resolved and no old request is replayed. A user may also
+explicitly authorize archiving an original unknown with a separately authorized
+retry that returned `provider-http-524`, with no retained retry output. The
+decision must acknowledge that the failed retry outcome remains unknown and bind
+its state hash and error as well as the original state hash. New requests must not
+repeat old payloads. Pending, uncertain, other failed, invalid or altered retries
+still block revision.
+A crash during the directory swap requires inspecting the
 archive and staged revision record; do not delete either or regenerate blindly.
 
 The native style panel in the single workbench canvas compares 4–6 actual model

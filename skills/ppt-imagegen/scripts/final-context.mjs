@@ -1,7 +1,9 @@
+import { displayedDesign, sourceDisplay } from '../../_shared/scripts/source-display.mjs';
 import path from 'node:path';
 import { assert, hash, readJson, readBytes, runDirectory } from '../../_shared/scripts/run-files.mjs';
 import { validateFinalRenderPlanInWriter } from './final-render-plan.mjs';
 import { bytesHash } from './images-provider.mjs';
+import { assertSceneMaterialCoverage } from '../../_shared/scripts/page-data-scene.mjs';
 
 export async function finalContextInWriter(workspace, runId, suppliedPlan, options) {
   // A locked layout is never a fixture. Final transport mode must not change
@@ -30,9 +32,11 @@ export async function finalPageBasis(ctx, pageId) {
   const recipe = await readJson(ctx.root, source.files.recipe);
   const spec = ctx.specs.find(p => p.page_id === pageId);
   assert(hash(spec) === page.page_spec_hash && hash(recipe) === composition.basis.source_recipe_hash &&
-    hash(recipe.copy) === hash(spec.copy), 'final-copy-or-recipe-changed');
-  assert(!spec.quantitative && !spec.dataset_ids.length && !spec.asset_ids.length, 'final-data-assets-renderer-required');
-  return { page, composition, recipe, system: preparation.plan.system, style_direction: preparation.plan.style_direction ?? null, spec, folder };
+    hash(recipe.copy) === hash(displayedDesign(spec.visual_plan).copy) &&
+    hash(recipe.authoritative_copy) === hash(spec.copy) && recipe.source_display === sourceDisplay(spec.visual_plan), 'final-copy-or-recipe-changed');
+  assert(hash(recipe.dataset_ids)===hash(spec.dataset_ids)&&hash(recipe.asset_ids)===hash(spec.asset_ids),'final-material-references-changed');
+  assertSceneMaterialCoverage(recipe);
+  return { page, composition, recipe, source, system: preparation.plan.system, style_direction: preparation.plan.style_direction ?? null, spec, folder };
 }
 
 export async function fontHash(options) {

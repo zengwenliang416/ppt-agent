@@ -1,10 +1,11 @@
-# Layout Visual Provider Execution
+# Layout Full-Page Provider Execution
 
-This bounded adapter implements one initial visual-layer generation for one of
-the three Flow 05 calibration pages, or one remaining page bound to a validated
-deck_plan_hash after calibration; see full-deck-layout.md. It is not style
-exploration, final rendering, reference-image editing or layout approval. Do not call the
-low-level transport directly from the Skill; use the gated layout-visual CLI.
+This bounded adapter generates one complete text-bearing page from an approved
+content/layout reference: one of the three Flow 05 calibration pages, or a
+remaining page bound to a validated deck_plan_hash after calibration. See
+full-page-generation.md and full-deck-layout.md. It is not style exploration,
+final-quality rendering or layout approval. Do not call the low-level transport
+directly from the Skill; use the gated layout-visual CLI.
 
 ## Plan And Authorization
 
@@ -15,7 +16,9 @@ contains an `input` object:
 - page_id: one of the prepared calibration page IDs.
 - attempt_id: an explicit stable ID such as initial; changing it creates a new
   potentially billable attempt and requires a new user-approved job.
-- visual_direction: only the proposed background/primary-visual brief.
+- visual_direction: the proposed visual treatment for the complete page. The
+  executor adds approved exact text, data, references and layout; this brief cannot
+  replace or override that semantic input.
 - max_cost: local declared budget threshold in the same units as capability
   pricing, or null only when capability pricing_status is explicitly unknown.
 - capability: model, qualities, native_size, supported sizes, cost_per_image,
@@ -25,15 +28,19 @@ contains an `input` object:
   default 120000). No API key, query credentials or arbitrary headers belong here.
 
 Plan verifies the current page/preparation locks, font/runtime/recipe hashes and
-text capacity. It generates a low-quality visual-layer-only prompt with palette
-and protected content rectangles. It does not automatically send page copy,
-source URLs, data files or assets. The complete final prompt, exact destination,
-capability/pricing declarations, estimated cost and job_hash are shown in a
-read-only execution-review.html before execution. Review the supplied visual
-direction for sensitive content; it is part of the transmitted prompt.
+reference text capacity. It creates a `full-page-text-v1`, `full-slide` request
+with complete approved page copy, resolved structured content, numeric values,
+units, visible citations and source evidence. The content/layout reference PNG is
+actually attached to the request; `job.reference_images` records each confined
+path, hash, MIME type and role. Assets rendered into it require Provider-reference
+permission. Do not upload source files or adjacent files beyond this exact scope.
+The full prompt, reference scope and hashes, destination, parameters, capability/
+pricing declarations, cost and job_hash appear in the execution review and the
+persistent workbench before execution. Review all transmitted content, including
+the visual direction. Fixed reference fonts do not prescribe final model typography.
 
-The lead must obtain explicit user approval for that exact destination, prompt,
-one request and proposed cost, then add `decision` to the input file:
+The lead binds the user's current authorization to that exact destination, prompt,
+reference-image bytes, one request and cost, then adds `decision` to the input file:
 
 ```json
 {
@@ -45,7 +52,7 @@ one request and proposed cost, then add `decision` to the input file:
   "job_hash": "<displayed job hash>",
   "max_requests": 1,
   "max_cost": 1,
-  "data_scope": "visual-prompt-only-no-attachments"
+  "data_scope": "full-page-content-layout-and-reference-image"
 }
 ```
 
@@ -66,7 +73,8 @@ Execute with `scripts/layout-visual.mjs execute WORKSPACE RUN_ID INPUT_JSON FONT
 Only this execution path reads PPT_AGENT_IMAGE_API_KEY from the current environment.
 Do not print the key, write it into the input/Run, place it on the command line,
 or look it up from global Skill files. The endpoint requires HTTPS, no credentials
-in URL, no query or fragment; the adapter appends /images/generations.
+in URL, no query or fragment; full-page requests append /images/edits. Old
+no-attachment visual-layer permissions do not authorize a new full-page job.
 
 For an already-dispatched wrong-aspect attempt that retained bounded diagnostic
 files, use `scripts/layout-visual.mjs recover WORKSPACE RUN_ID INPUT_JSON
@@ -78,11 +86,13 @@ credential or sends HTTP.
 
 ## Transport And Pixel Validation
 
-The adapter sends one non-streaming POST with model, prompt, quality=low, size,
-and n=1. It does not silently add the legacy response_format parameter, change
-models, downgrade parameters, probe routes or retry. Only HTTP 200 JSON with one
-inline b64_json image is accepted. Redirects and remote image URLs are rejected;
-there is no secondary asset download or attachment upload path.
+The adapter sends one non-streaming multipart POST with model, complete prompt,
+quality=low, size, n=1 and the exact reference PNG. The executor rechecks attachment
+bytes against the planned hashes; recording hashes without sending the image is
+not sufficient. It does not silently add response_format, fall back to the
+generations endpoint, change models, downgrade parameters, probe routes or retry.
+Only HTTP 200 JSON with one inline b64_json image is accepted. Redirects and remote
+image URLs are rejected; no secondary asset download is performed.
 
 Responses are capped at 24 MiB, decoded original/normalized images at 16 MiB, and
 pixel decoding at 16 megapixels. Only single-frame PNG/JPEG/WebP raster inputs
@@ -102,7 +112,7 @@ reviewable and is not described as Provider-native output. See
 Larger wrong-aspect rasters retain `original-image.bin`,
 `unapproved-preview.png` and `response-diagnostic.json` for read-only diagnosis.
 The attempt still ends as `requires-review`; these quarantined files are not a
-usable visual layer and never authorize composition or retry.
+usable model page and never authorize composition or retry.
 
 The receipt stores response hashes rather than raw upstream JSON, headers,
 revised_prompt or error bodies. Errors become bounded machine-readable codes.
@@ -116,7 +126,9 @@ Artifacts live under imagegen/layout/visual-jobs/<job_hash>/:
 
 - job.json and execution-review.html
 - authorization.json and state.json
-- original-image.bin, visual-layer.png and receipt.json on completed decoding
+- original-image.bin, model-page.png and receipt.json on completed decoding;
+  successful execute/inspect results report status=model_page_saved. Inspect
+  returns the image path; the receipt records artifact_role=model-full-page
 - original-image.bin, unapproved-preview.png and response-diagnostic.json when
   a decoded response is quarantined by the 16:9 gate
 
@@ -149,16 +161,17 @@ reuse a production authorization because endpoint and fixture mode are hashed.
 Tests use loopback servers or intercepted fetch calls only, with explicit
 synthetic approvals. They do not prove a real gateway, model, quality or price.
 
-Saved visual layers still require visual-content review and hybrid composition;
-the current receipt records both as pending at generation time. The separate
-layout-compose CLI can now create and validate a new mixed preview without
-rewriting that historical receipt; see layout-composition.md. This adapter does not replace the
-placeholder composite, certify text-free pixels, select a final version, write
-layout-smoke approval or create layout-lock.json. The separate calibration review
-and lead-owned approval are documented in layout-calibration.md. After approval,
-inspect remains read-only and available; plan/execute require explicit reopening.
-The full-deck scope supports remaining pages without reopening calibration;
-source-image editing and automated annotation repair remain pending.
+Saved model pages require exact text/number/citation comparison and visual review;
+the receipt retains its pending-review state. The separate layout-compose CLI
+normalizes and registers the model page without local text/plate/object overlays
+or rewriting that historical receipt; see layout-composition.md. The reference
+preparation remains separate. This adapter does not certify text accuracy, write
+layout-smoke approval or create layout-lock.json. The calibration review and
+lead-owned approval are documented in layout-calibration.md. After approval,
+inspect remains read-only; plan/execute require the supported reopening path.
+The full-deck scope supports remaining pages without reopening calibration.
+Model mistakes require explicit Issues and new authorized versions; automatic
+annotation repair is not implied by a successful initial request.
 
 Authoring references: approved Flow 05, the existing offline request contract,
 the package's layout preparation contract, and Image API Workbench's documented

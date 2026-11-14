@@ -1,10 +1,12 @@
 # Full-Deck Low-Quality Layout
 
 The supported path reuses the three approved calibration compositions and expands
-only the remaining pages. It retains the calibrated renderer, font, palette and
-page order. It supports the existing deterministic text/citation layer; datasets,
-charts and assets still block where their renderer is unimplemented. This is not
-highest-quality output, editable PPT construction or permission to spend.
+only the remaining pages. It retains the calibrated pipeline, reference renderer,
+reference font, palette and page order. Every new model request generates the
+complete page including text; local text/citation layers are reference-only.
+Datasets, charts and assets need complete explicit bindings and permitted
+reference use. Unsupported content stays blocked. This is not highest-quality
+output, editable PPT construction or permission to spend.
 
 ## Prepare And Generate
 
@@ -25,13 +27,14 @@ input (inside visual_input for composition). It must match the current plan_hash
 Calibration page IDs cannot use this scope. Without deck_plan_hash, the original
 calibration path remains closed after calibration approval.
 
-Show each exact job's prompt, endpoint, low-quality profile, cost declaration and
-hash. Obtain the user's single-request authorization as in provider-execution.md.
+Show each exact job's complete prompt, reference-image scope/hashes, endpoint,
+low-quality profile, full-page pipeline, cost declaration and hash. Obtain the user's single-request authorization as in provider-execution.md.
 Do not infer batch spending permission from calibration or ordinary continuation.
 The current implementation is serial per Run, not a concurrent batch executor.
 Successful jobs are validated and reused; dispatched/unknown/failed attempts never
 automatically resend. Changing attempt_id creates a separately authorized attempt.
-Changing a reading plate is local; it does not send a Provider request.
+There is no local reading-plate or glyph-overlay repair in this path. A changed
+model image requires a new exact request and subsequent content review.
 
 State is separated from calibration:
 
@@ -56,9 +59,10 @@ node <imagegen-skill>/scripts/layout-full-review.mjs record WORKSPACE RUN_ID OPE
 
 Review writes imagegen/layout/layout-review.html and JSON, showing the entire
 ordered deck, reused calibration pages, new pages, gaps, checks and annotations.
-This is a static gallery, not the planned live filmstrip/presentation/annotation
-interface. Gather actual feedback in conversation and record it through the CLI.
-Rebuild the review after changes; browser/file existence is never approval.
+The static gallery is evidence; expose the same content in the persistent
+workbench for observations, annotations and explicit submission. Apply actual
+user records through the supported material/CLI path. Rebuild after changes;
+browser/file existence is never approval.
 
 Record uses the same seven checks and review-page/add-issue/resolve-issue schema
 as layout-calibration.md, but the current full-deck snapshot_hash is required.
@@ -108,13 +112,14 @@ After locking, inspection/validation remain available; preparation, composition,
 review writes and visual generation are closed. Layout-lock amendments/reopening
 are not implemented yet. Do not delete the lock as a workaround. Checkpoint asks
 for validate-layout-lock with the current font/runtime instead of trusting file
-existence. Success routes to Flow 06 highest-quality calibration, whose executor
-is still unimplemented; layout approval does not itself authorize final calls.
+existence. Success routes to Flow 06 highest-quality full-page calibration;
+layout approval does not itself authorize final calls. Old visual-layer locks
+cannot silently satisfy the full-page pipeline contract.
 
 ## Evidence And Limits
 
 tests/full-deck.test.mjs uses file-backed fixture input_files, intercepted HTTPS
 fetch and synthetic decisions. It never calls a real gateway or proves actual
-image quality, price, style continuity or user approval. Full Flow 05 remains
-partial: generated style-lock integration, data/Logo rendering, local review UI,
-automatic repair, diagnostics/scoring and lock revisions are missing evidence.
+image quality, price, exact text/numbers/citations, style continuity or user
+approval. Automatic image repair and lock revisions require their own supported
+paths; do not infer them from these engineering tests.

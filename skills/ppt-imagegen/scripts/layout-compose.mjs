@@ -1,3 +1,5 @@
+import { contentLayerIds, sourceDisplay } from '../../_shared/scripts/source-display.mjs';
+import { FULL_PAGE_CONTRACT, assertFullPage, fullPageContent } from '../../_shared/scripts/full-page-contract.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assert, record, hash, rejectCredentials, readJson, optionalJson, readText, readBytes, writeJson, writeText, writeBytes, withWriter, runDirectory, failureCode } from '../../_shared/scripts/run-files.mjs';
@@ -6,6 +8,7 @@ import { inspectLayoutVisualInWriter, visualPreparationInWriter } from './layout
 import { fullPlanDirectory } from './layout-full-plan.mjs';
 import { withLayoutReadPass } from './layout-read-pass.mjs';
 import { bytesHash, loadImageDecoder } from './images-provider.mjs';
+import { readLayoutPreparationArtifacts } from '../../_shared/scripts/layout-preparation-artifacts.mjs';
 
 const ownFile = fileURLToPath(import.meta.url);
 const directory = 'imagegen/layout';
@@ -23,15 +26,14 @@ export function extractContentOverlay(source, recipe, system) {
   // It is deliberately not a generic SVG interpreter or an arbitrary markup rewrite.
   const elements = [...body.matchAll(/<image x="(\d+)" y="(\d+)" width="(\d+)" height="(\d+)" href="data:image\/png;base64,([A-Za-z0-9+/=]+)"\/>/g)];
   assert(elements.map(m => m[0]).join('') === body && elements.length === recipe.text_layers.length, 'unsupported-or-overflowing-content-svg');
-  assert(recipe.text_layers.length === recipe.regions.length + 3 && recipe.text_layers[0].id === 'placeholder' &&
-    recipe.text_layers.at(-2).id === 'citations' && recipe.text_layers.at(-1).id === 'issues', 'invalid-content-layer-sequence');
+  assert(hash(recipe.text_layers.map(l => l.id)) === hash(contentLayerIds(recipe, true)), 'invalid-content-layer-sequence');
   const glyphs = [];
   elements.forEach((element, index) => {
     const layer = recipe.text_layers[index], bytes = Buffer.from(element[5], 'base64');
     assert(!layer.overflow && bytesHash(bytes) === layer.png_hash && bytes.toString('base64') === element[5] &&
       Number(element[1]) === layer.box.x && Number(element[2]) === layer.box.y &&
       Number(element[3]) === layer.measured_width && Number(element[4]) === layer.measured_height, 'glyph-layer-mismatch');
-    if (index > 0 && index < elements.length - 2) {
+    if (index > 0 && index <= recipe.regions.length) {
       const region = recipe.regions[index - 1];
       assert(layer.id === region.region_id && hash(layer.box) === hash(region) &&
         layer.text === region.content_refs.map(ref => recipe.copy[ref]).join('\n') &&
@@ -53,16 +55,15 @@ export function extractStructuredOverlay(source, recipe) {
 function validateInput(input) {
   rejectCredentials(input);
   assert(record(input) && record(input.visual_input) && Object.keys(input).every(k => ['visual_input', 'settings'].includes(k)), 'invalid-composition-input');
-  const settings = input.settings ?? { plate_opacity: 0.9 };
-  assert(record(settings) && Object.keys(settings).every(k => k === 'plate_opacity') &&
-    Number.isFinite(settings.plate_opacity) && settings.plate_opacity >= 0 && settings.plate_opacity <= 1, 'invalid-composition-settings');
+  const settings = input.settings ?? {};
+  assert(record(settings) && Object.keys(settings).length === 0, 'local-overlay-settings-not-supported');
   return settings;
 }
 
 async function loadInputs(workspace, runId, input, options, visual) {
   const settings = validateInput(input);
   const prepared = await visualPreparationInWriter(workspace, runId, input.visual_input, options);
-  assert(visual.status === 'visual_layer_saved', 'successful-visual-layer-required');
+  assert(visual.status === 'model_page_saved', 'successful-model-page-required');
   const root = await runDirectory(workspace, runId);
   const prep = prepared.manifest;
   const page = prep.pages.find(p => p.page_id === input.visual_input.page_id);
@@ -71,10 +72,11 @@ async function loadInputs(workspace, runId, input, options, visual) {
   const state = await readJson(root, visualBase + '/state.json');
   const job = await readJson(root, visualBase + '/job.json');
   const receipt = await readJson(root, visualBase + '/receipt.json');
+  assertFullPage(job);
   assert(hash(job) === visual.job_hash && job.preparation_hash === prepared.plan_hash && job.page_id === page.page_id &&
     state.status === 'succeeded' && state.receipt_hash === hash(receipt) && hash(receipt) === hash(visual.receipt) &&
     job.request.upstream_hashes.recipe_hash === page.hashes.recipe, 'stale-composition-visual');
-  const original = await readBytes(root, visualBase + '/visual-layer.png');
+  const original = await readBytes(root, visualBase + '/model-page.png');
   assert(bytesHash(original) === receipt.normalized_hash, 'composition-visual-changed');
   const recipe = await readJson(root, page.files.recipe);
   const source = await readText(root, page.files.content);
@@ -85,13 +87,13 @@ async function loadInputs(workspace, runId, input, options, visual) {
   const issues = [...new Set([...page.issues.filter(i => i !== 'visual-layer-placeholder'),
     ...receipt.issues.filter(i => i !== 'hybrid-composition-not-implemented'), 'composition-contrast-and-layout-review-required'])];
   const sharp = loadImageDecoder(options.node_modules);
-  const basis = { schema_version: 1, run_id: runId, page_id: page.page_id, preparation_hash: prepared.plan_hash,
+  const basis = { schema_version: 1, pipeline_contract: FULL_PAGE_CONTRACT, run_id: runId, page_id: page.page_id, preparation_hash: prepared.plan_hash,
     upstream: prep.plan.upstream, source_recipe_hash: page.hashes.recipe, source_content_hash: page.hashes.content,
     visual_job_hash: visual.job_hash, visual_receipt_hash: hash(receipt), visual_hash: receipt.normalized_hash,
     fixture: receipt.fixture, settings, renderer: { versions: sharp.versions,
       source_hash: bytesHash(await readBytes(path.dirname(ownFile), path.basename(ownFile))) } };
   const canonicalInput = { visual_input: { ...input.visual_input, provider: {
-    base_url: job.endpoint.slice(0, -'/images/generations'.length), timeout_ms: job.timeout_ms,
+    base_url: job.endpoint.slice(0, -'/images/edits'.length), timeout_ms: job.timeout_ms,
   } }, settings };
   return { root, input: canonicalInput, prep, page_ids: prepared.page_ids, page, recipe, receipt, original, extracted,
     structured: structuredExtracted, sharp, basis, issues };
@@ -101,15 +103,10 @@ async function renderComposition(ctx, options) {
   const { sharp, prep, recipe, extracted, basis } = ctx;
   const paper = prep.plan.system.colors.paper;
   const visual = await sharp(ctx.original, { limitInputPixels: 16 * 1024 * 1024 }).resize(1280, 720, { fit: 'contain', position: 'centre' }).flatten({ background: paper }).png().toBuffer();
-  const plates = svg([...recipe.regions, { x: prep.plan.system.margin, y: 612, width: 1280 - 2 * prep.plan.system.margin, height: 60 }]
-    .map(box => rect(box, paper, basis.settings.plate_opacity)).join(''));
-  const label = basis.fixture ? 'SYNTHETIC VISUAL / NOT APPROVED' : 'LAYOUT REVIEW / NOT APPROVED';
-  const labelPng = await sharp({ text: { text: '<span foreground="#a13620">' + label + '</span>', font: prep.plan.system.font_family + ' 18',
-    fontfile: options.font_file, width: 1184, dpi: 72, rgba: true, wrap: 'word-char' } }).png().toBuffer({ resolveWithObject: true });
-  assert(labelPng.info.height <= 40, 'composition-label-overflow');
-  const badges = svg(rect({ x: 0, y: 0, width: 1280, height: 52 }, paper, 1) +
-    '<image x="48" y="16" width="' + labelPng.info.width + '" height="' + labelPng.info.height + '" href="data:image/png;base64,' + labelPng.data.toString('base64') + '"/>');
-  const composite = await sharp(visual).composite([plates, ctx.structured.overlay, extracted.overlay, badges].map(s => ({ input: Buffer.from(s), blend: 'over' }))).png().toBuffer();
+  const plates = svg(''), badges = svg('');
+  // The model generated the complete page. Reference glyphs/objects are saved
+  // for review and reconstruction only; no local overlay modifies its pixels.
+  const composite = visual;
   const thumbnail = await sharp(composite).resize(320, 180).png().toBuffer();
   return { visual, plates: Buffer.from(plates), structured: Buffer.from(ctx.structured.overlay), content: Buffer.from(extracted.overlay), badges: Buffer.from(badges), composite, thumbnail };
 }
@@ -131,7 +128,7 @@ async function validateBundle(ctx, manifest, folder, options) {
   }
   assert(buffers.content.equals(Buffer.from(ctx.extracted.overlay)), 'composition-content-rewritten');
   assert(buffers.structured.equals(Buffer.from(ctx.structured.overlay)), 'composition-structured-rewritten');
-  const rebuilt = await ctx.sharp(buffers.visual).composite(['plates', 'structured', 'content', 'badges'].map(kind => ({ input: buffers[kind], blend: 'over' }))).png().toBuffer();
+  const rebuilt = buffers.visual;
   assert(bytesHash(rebuilt) === manifest.hashes.composite, 'composition-replay-mismatch');
   const thumbnail = await ctx.sharp(rebuilt).resize(320, 180).png().toBuffer();
   assert(bytesHash(thumbnail) === manifest.hashes.thumbnail, 'composition-thumbnail-mismatch');
@@ -144,9 +141,10 @@ async function validateBundle(ctx, manifest, folder, options) {
 }
 
 function compositionRecipe(ctx) {
-  return { schema_version: 1, page_id: ctx.page.page_id, canvas: { width: 1280, height: 720 },
-    layer_order: ['visual', 'plates', 'content', 'badges'], blend: 'over', visual_fit: 'contain', visual_position: 'centre', visual_base_color: ctx.prep.plan.system.colors.paper,
-    plate_opacity: ctx.basis.settings.plate_opacity, regions: ctx.recipe.regions, copy: ctx.recipe.copy, glyphs: ctx.extracted.glyphs,
+  return { schema_version: 1, pipeline_contract: FULL_PAGE_CONTRACT, local_text_role: 'reference-only', content_authority: 'approved-page-spec', content_manifest: fullPageContent(ctx.recipe), content_manifest_hash: hash(fullPageContent(ctx.recipe)), page_id: ctx.page.page_id, canvas: { width: 1280, height: 720 },
+    layer_order: ['model-page'], blend: 'over', visual_fit: 'contain', visual_position: 'centre', visual_base_color: ctx.prep.plan.system.colors.paper,
+    regions: ctx.recipe.regions, copy: ctx.recipe.copy, glyphs: ctx.extracted.glyphs,
+    source_evidence: ctx.recipe.source_evidence ?? [],
     structured_objects: ctx.recipe.structured_objects, structured_scene: ctx.recipe.structured_scene, structured_layer_hash: ctx.recipe.structured_layer_hash,
     visual_requested_dimensions: ctx.receipt.requested_dimensions, visual_decoded_dimensions: ctx.receipt.decoded_dimensions,
     visual_normalized_dimensions: ctx.receipt.normalized_dimensions,
@@ -155,11 +153,11 @@ function compositionRecipe(ctx) {
 }
 
 function reviewHtml(ctx) {
-  return '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>混合布局评审</title>' +
+  return '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>整页模型图评审</title>' +
     '<style>body{background:#f6f1e8;color:#24323c;padding:4vw;margin:0;font:17px/1.7 Georgia,"Songti SC",serif}main{max-width:1200px;margin:auto}img{width:100%;height:auto}pre{white-space:pre-wrap;overflow-wrap:anywhere}.issue{color:#a13620}</style><main><h1>' +
-    esc(ctx.recipe.copy.title) + '</h1><p class="issue">' + (ctx.basis.fixture ? '本地模拟视觉层，不代表真实 Provider 结果。' : '真实视觉层已合成，但尚未完成视觉内容和布局评审。') +
-    '此稿未获校准或布局批准。</p><img src="composite.png" alt="未批准的混合布局预览"><h2>必须处理的检查</h2><pre class="issue">' + esc(ctx.issues.join('\n')) +
-    '</pre><details><summary>配方与字形血缘</summary><pre>' + esc(JSON.stringify(compositionRecipe(ctx), null, 2)) + '</pre></details></main></html>';
+    esc(ctx.recipe.copy.title) + '</h1><p class="issue">' + (ctx.basis.fixture ? '本地模拟整页图，不代表真实 Provider 结果。' : '真实模型整页已保存，但尚未完成视觉内容和布局评审。') +
+    '此稿未获校准或布局批准。</p><img src="composite.png" alt="未批准的整页模型图预览"><h2>必须处理的检查</h2><pre class="issue">' + esc(ctx.issues.join('\n')) +
+    '</pre><details><summary>内容参考与模型图血缘</summary><pre>' + esc(JSON.stringify(compositionRecipe(ctx), null, 2)) + '</pre></details></main></html>';
 }
 
 export async function composeLayoutPage(workspace, runId, input, options) {
@@ -217,20 +215,27 @@ export async function validateLayoutCompositionInWriter(workspace, runId, input,
 export async function readLayoutCompositionSetInWriter(workspace, runId, options) {
   const preparation = await validateLayoutPreparation(workspace, runId, options);
   const root = await runDirectory(workspace, runId);
+  const artifacts = await readLayoutPreparationArtifacts(root);
   const state = await optionalJson(root, directory + '/composition-state.json');
   if (state) assert(state.schema_version === 1 && state.preparation_hash === preparation.plan_hash && record(state.pages) &&
     Object.keys(state.pages).every(id => preparation.calibration_page_ids.includes(id)), 'stale-or-invalid-composition-state');
   const pages = [], issues = [];
   for (const id of preparation.calibration_page_ids) {
     const entry = state?.pages[id];
-    if (!entry) { pages.push({ page_id: id, status: 'missing' }); issues.push('layout-composition-missing:' + id); continue; }
+    if (!entry) {
+      const prepared = artifacts.pages.find(p => p.page_id === id);
+      pages.push({ page_id: id, status: 'missing', preparation: prepared, issues: prepared?.issues ?? [] });
+      issues.push('layout-composition-missing:' + id, ...(prepared?.issues ?? []).map(issue => id + ':' + issue));
+      continue;
+    }
     assert(record(entry) && /^[a-f0-9]{64}$/.test(entry.composition_hash) && /^[a-f0-9]{64}$/.test(entry.manifest_hash), 'invalid-composition-pointer');
     const manifest = await readJson(root, directory + '/compositions/' + entry.composition_hash + '/manifest.json');
     assert(!Object.hasOwn(manifest.input.visual_input, 'deck_plan_hash'), 'calibration-composition-scope-mismatch');
     assert(hash(manifest) === entry.manifest_hash && manifest.basis.page_id === id, 'composition-pointer-mismatch');
     const valid = await validateLayoutCompositionInWriter(workspace, runId, manifest.input, options);
     assert(valid.composition_hash === entry.composition_hash, 'stale-composition-selection');
-    pages.push({ page_id: id, status: 'needs-review', ...entry, composite_hash: manifest.hashes.composite, fixture: valid.fixture, issues: valid.issues });
+    pages.push({ page_id: id, status: 'needs-review', ...entry, composite_hash: manifest.hashes.composite, fixture: valid.fixture, issues: valid.issues,
+      source_evidence: manifest.recipe.source_evidence ?? [] });
     issues.push(...valid.issues.map(issue => id + ':' + issue));
   }
   return { root, preparation, state, pages, issues };

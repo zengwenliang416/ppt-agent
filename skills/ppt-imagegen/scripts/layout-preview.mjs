@@ -1,3 +1,5 @@
+import { sourceDisplay, displayedDesign, displayedScene } from '../../_shared/scripts/source-display.mjs';
+import { FULL_PAGE_CONTRACT, assertFullPage } from '../../_shared/scripts/full-page-contract.mjs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -6,7 +8,11 @@ import { assert, record, hash, rejectCredentials, readJson, optionalJson, readTe
 import { validatePageSpecLock, validateNarrativeLock } from '../../ppt-content/scripts/narrative.mjs';
 import { validateLayoutSystem, validateStyleSystem } from './layout-tokens.mjs';
 import { validateVisualPlan } from '../../_shared/scripts/page-visual-plan.mjs';
-import { structuredScene, renderStructuredScene } from '../../_shared/scripts/structured-scene.mjs';
+import { renderStructuredScene } from '../../_shared/scripts/structured-scene.mjs';
+import { pageStructuredScene } from '../../_shared/scripts/page-data-scene.mjs';
+import { configureFontconfig } from '../../_shared/scripts/fontconfig-runtime.mjs';
+import { pageSourceEvidence, citationCandidates } from '../../_shared/scripts/source-evidence.mjs';
+import { inspectReferenceFont, presentationTypography } from '../../_shared/scripts/presentation-typography.mjs';
 export { validateLayoutSystem } from './layout-tokens.mjs';
 
 const directory = 'imagegen/layout';
@@ -35,18 +41,24 @@ export function layoutRegions(page, system) {
   validateVisualPlan(page.visual_plan, page.copy.conclusion);
   assert(hash(page.copy) === hash(page.visual_plan.copy), 'page-design-copy-mismatch');
   return {safe_area:{x:0,y:0,width:1280,height:608},
-    regions:page.visual_plan.regions.filter(r=>r.role!=='visual').map(({description,...r})=>r)};
+    regions:displayedDesign(page.visual_plan).regions.filter(r=>r.role!=='visual').map(({description,...r})=>r)};
 }
 
 export async function runtime(options) {
   assert(options && path.isAbsolute(options.font_file ?? ''), 'explicit-font-file-required');
   const bytes = await readBytes(path.dirname(options.font_file), path.basename(options.font_file), 64 * 1024 * 1024);
   const require = options.node_modules ? createRequire(path.join(path.resolve(options.node_modules), '__ppt-runtime__.cjs')) : createRequire(import.meta.url);
+  const fontconfig = configureFontconfig();
   let sharp;
   try { sharp = require('sharp'); } catch (e) { if (e.code === 'MODULE_NOT_FOUND') throw new Error('sharp-runtime-required'); throw e; }
   const code = await readBytes(path.dirname(ownFile), path.basename(ownFile));
   return { sharp, font_file: options.font_file, fingerprint: { renderer: 'sharp-pango-fixed-size-v1', versions: sharp.versions,
-    font_hash: digest(bytes), renderer_source_hash: digest(code),
+    font_hash: digest(bytes), fontconfig, renderer_source_hash: digest(code),
+    source_display_renderer_hash: digest(await readBytes(fileURLToPath(new URL('../../_shared/scripts/',import.meta.url)), 'source-display.mjs')),
+    source_evidence_renderer_hash: digest(await readBytes(fileURLToPath(new URL('../../_shared/scripts/',import.meta.url)), 'source-evidence.mjs')),
+    data_scene_renderer_hash: digest(await readBytes(fileURLToPath(new URL('../../_shared/scripts/',import.meta.url)), 'page-data-scene.mjs')),
+    page_contract_hash: digest(await readBytes(fileURLToPath(new URL('../../_shared/scripts/',import.meta.url)), 'page-visual-plan.mjs')),
+    typography_contract_hash: digest(await readBytes(fileURLToPath(new URL('../../_shared/scripts/',import.meta.url)), 'presentation-typography.mjs')),
     structured_renderer_hash: digest(await readBytes(fileURLToPath(new URL('../../_shared/scripts/',import.meta.url)), 'structured-scene.mjs')) } };
 }
 
@@ -61,7 +73,7 @@ export async function context(workspace, runId) {
 function preparePlan(ctx, system, runtimeFingerprint) {
   validateStyleSystem(ctx.pack.style, system);
   for(const page of ctx.document.pages) layoutRegions(page, system);
-  return { schema_version: 1, upstream: ctx.upstream, system, runtime: runtimeFingerprint,
+  return { schema_version: 1, pipeline_contract: FULL_PAGE_CONTRACT, upstream: ctx.upstream, system, runtime: runtimeFingerprint,
     ...(ctx.pack.style.mode === 'selected' ? { style_direction: ctx.pack.style.direction } : {}),
     canvas: { width: 1280, height: 720 }, calibration: selectCalibration(ctx.document.pages),
     pages: ctx.document.pages.map(p => ({ page_id: p.page_id, page_spec_hash: hash(p) })),
@@ -76,10 +88,10 @@ async function textImage(rt, system, value, size, width, color = system.colors.i
 }
 
 export async function renderPage(ctx, page, system, rt) {
+  const referenceFont = await inspectReferenceFont(rt.font_file, system.font_family, system);
   const geometry = layoutRegions(page, system);
+  const display = sourceDisplay(page.visual_plan), visible = displayedDesign(page.visual_plan);
   const issues = ['visual-layer-placeholder', 'style-and-font-coverage-review-required'];
-  if (page.dataset_ids.length || page.quantitative) issues.push('dataset-rendering-not-implemented');
-  if (page.asset_ids.length) issues.push('asset-rendering-not-implemented');
   const parts = [], textLayers = [];
   const place = async (id, value, size, box, color) => {
     const result = await textImage(rt, system, value, size, box.width, color);
@@ -95,18 +107,28 @@ export async function renderPage(ctx, page, system, rt) {
   await place('placeholder', 'VISUAL PLACEHOLDER / NOT APPROVABLE', 18,
     { x: system.margin, y: 16, width: 1280 - 2 * system.margin, height: 32 }, '#a13620');
   for (const region of geometry.regions) {
-    const value = region.content_refs.map(ref => page.copy[ref]).join('\n');
+    const value = region.content_refs.map(ref => visible.copy[ref]).join('\n');
     await place(region.region_id, value, region.role === 'title' ? system.font_sizes.title : system.font_sizes.body, region);
   }
-  const objects = page.visual_plan.structured_objects;
-  const scene = structuredScene(objects, system);
-  const {svg:structuredSvg} = await renderStructuredScene(scene, rt.sharp, system, rt.font_file);
-  const sourceIds = [...new Set(ctx.claims.filter(c => [...page.claim_ids, ...page.conflicting_claim_ids].includes(c.claim_id))
-    .flatMap(c => [...c.supporting, ...c.contradicting]))];
-  const citations = sourceIds.map(id => ctx.sources.find(s => s.source_id === id)?.location ?? id).join(' | ');
-  await place('citations', citations, system.font_sizes.source,
-    { x: system.margin, y: 620, width: 1280 - 2 * system.margin, height: 48 });
-  await place('issues', 'BLOCKED: ' + issues.join(' / '), 16,
+  const objects = visible.structured_objects;
+  const {scene:evidenceScene,issues:materialIssues} = await pageStructuredScene(ctx, page, system, rt);
+  const scene = displayedScene(evidenceScene, page.visual_plan);
+  issues.push(...materialIssues);
+  const {svg:structuredSvg} = await renderStructuredScene(scene, rt.sharp, system, rt.font_file, 1, {root:ctx.root});
+  const sourceEvidence = pageSourceEvidence(ctx, page), sourceIds = sourceEvidence.map(s => s.source_id);
+  if (display === 'show') {
+  const citationBox = { x: system.margin, y: 620, width: 1280 - 2 * system.margin, height: 48 };
+  const candidates = citationCandidates(sourceEvidence);
+  let citations = candidates.at(-1);
+  for (const candidate of candidates) {
+    const measured = await textImage(rt, system, candidate, system.font_sizes.source, citationBox.width);
+    if (measured.info.height <= citationBox.height && measured.info.width <= citationBox.width) { citations = candidate; break; }
+  }
+  await place('citations', citations, system.font_sizes.source, citationBox);
+  }
+  // Diagnostics are fully retained in the recipe/workbench. Their presentation
+  // must not itself become content overflow as more actionable issues arise.
+  await place('issues', '准备稿：' + issues.length + ' 项待处理；完整问题与批准条件见工作台。本页不可批准。', 16,
     { x: system.margin, y: 676, width: 1280 - 2 * system.margin, height: 36 }, '#a13620');
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720"><title>' + esc(page.copy.title) +
     '</title><rect width="1280" height="720" fill="' + system.colors.paper + '"/>' + parts.join('') + '</svg>';
@@ -115,9 +137,10 @@ export async function renderPage(ctx, page, system, rt) {
   const png = await rt.sharp(contentPng).composite([{ input: Buffer.from(structuredSvg), blend: 'over' }]).png().toBuffer();
   const structuredLayerHash = digest(Buffer.from(structuredSvg));
   const thumbnail = await rt.sharp(png).resize(320, 180).png().toBuffer();
-  const recipe = { schema_version: 1, page_id: page.page_id, page_spec_hash: hash(page), canvas: { width: 1280, height: 720 },
-    visual_plan:page.visual_plan, structured_objects:objects, structured_scene:scene, structured_layer_hash:structuredLayerHash,
-    ...geometry, text_layers: textLayers, citations: sourceIds, copy: page.copy, dataset_ids: page.dataset_ids, asset_ids: page.asset_ids,
+  const recipe = { schema_version: 1, pipeline_contract: FULL_PAGE_CONTRACT, local_text_role: 'reference-only', page_id: page.page_id, page_spec_hash: hash(page), canvas: { width: 1280, height: 720 },
+    source_display:display, typography:presentationTypography(system), reference_font:referenceFont,
+    authoritative_copy:page.copy, evidence_scene:evidenceScene, visual_plan:page.visual_plan, structured_objects:objects, structured_scene:scene, structured_layer_hash:structuredLayerHash,
+    ...geometry, text_layers: textLayers, citations: sourceIds, source_evidence: sourceEvidence, copy: visible.copy, dataset_ids: page.dataset_ids, asset_ids: page.asset_ids,
     visual_layer: { status: 'placeholder', reason: 'visual-request-not-executed', requested_dimensions: null, decoded_dimensions: null },
     runtime: rt.fingerprint, system_hash: hash(system), content_layer_hash: digest(Buffer.from(svg)), composite_hash: digest(png),
     thumbnail_hash: digest(thumbnail), issues };
@@ -165,7 +188,7 @@ export async function prepareLayoutCalibration(workspace, runId, system, options
     await writeJson(root, directory + '/layout-workflow-state.json', { schema_version: 1, plan_hash: planHash, manifest_hash: hash(manifest) });
     return { status: 'layout_calibration_blocked', plan_hash: planHash, calibration: plan.calibration, pages,
       review: path.join(root, base, 'review.html'), remaining_page_ids: plan.pages.filter(p => !plan.calibration.page_ids.includes(p.page_id)).map(p => p.page_id),
-      blockers: ['provider-execution-not-implemented'], layout_approved: false };
+      blockers: pages.flatMap(p => (p.issues ?? [p.error]).map(issue => issue + ':' + p.page_id)), layout_approved: false };
   });
 }
 
@@ -187,7 +210,8 @@ async function validateBundle(ctx, manifest, rt, plan) {
       hash(recipe.issues) === hash(page.issues), 'layout-recipe-changed');
     const spec = ctx.document.pages.find(p => p.page_id === page.page_id);
     assert(recipe.system_hash === hash(plan.system) && hash(recipe.canvas) === hash(plan.canvas) &&
-      hash(recipe.copy) === hash(spec.copy) && hash(recipe.regions) === hash(layoutRegions(spec, plan.system).regions) &&
+      hash(recipe.copy) === hash(displayedDesign(spec.visual_plan).copy) &&
+      hash(recipe.authoritative_copy) === hash(spec.copy) && recipe.source_display === sourceDisplay(spec.visual_plan) && hash(recipe.regions) === hash(layoutRegions(spec, plan.system).regions) &&
       recipe.content_layer_hash === page.hashes.content && recipe.structured_layer_hash === page.hashes.structured && recipe.composite_hash === page.hashes.composite &&
       recipe.thumbnail_hash === page.hashes.thumbnail && page.issues.includes('visual-layer-placeholder'), 'invalid-layer-lineage');
     for (const kind of ['content', 'structured', 'composite', 'thumbnail']) {
@@ -207,11 +231,17 @@ export async function validateLayoutPreparation(workspace, runId, options) {
   assert(state.schema_version === 1 && /^[a-f0-9]{64}$/.test(state.plan_hash), 'invalid-layout-state');
   const manifest = await readJson(ctx.root, directory + '/preparation/' + state.plan_hash + '/manifest.json');
   assert(hash(manifest) === state.manifest_hash, 'layout-manifest-changed');
+  assertFullPage(manifest.plan);
   const plan = preparePlan(ctx, manifest.plan.system, rt.fingerprint);
   assert(hash(plan) === state.plan_hash, 'stale-layout-preparation');
   await validateBundle(ctx, manifest, rt, plan);
-  return { valid: true, stage: 'layout_calibration_blocked', plan_hash: state.plan_hash, layout_approved: false,
-    next_step: 'flow-05-provider-integration', blockers: ['provider-execution-not-implemented'], calibration_page_ids: plan.calibration.page_ids };
+  const pages = manifest.pages.map(p => ({page_id:p.page_id,status:p.status,issues:p.issues ?? [p.error]}));
+  const failed = pages.some(p => p.status === 'failed');
+  const contentBlocked = pages.some(p => p.issues.some(issue => !['visual-layer-placeholder','style-and-font-coverage-review-required'].includes(issue)));
+  return { valid: true, artifacts_valid: true, stage: 'layout_calibration_blocked', plan_hash: state.plan_hash,
+    layout_approved: false, layout_approvable: false, provider_executed: false,
+    next_step: failed ? 'repair-layout-preparation' : contentBlocked ? 'repair-layout-content' : 'plan-layout-visual',
+    blockers: pages.flatMap(p => p.issues.map(issue => issue + ':' + p.page_id)), pages, calibration_page_ids: plan.calibration.page_ids };
 }
 
 async function main([mode, workspace, runId, systemFile, fontFile]) {

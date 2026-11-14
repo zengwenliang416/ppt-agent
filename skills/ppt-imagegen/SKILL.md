@@ -3,14 +3,17 @@ name: ppt-imagegen
 description: "PPT Agent 内部图像工作流：用户尚未确定风格时生成低成本候选；页面内容与布局锁定后生成布局预览和最高画质逐页图。仅处理演示文稿视觉，不处理普通图片、社媒封面或可编辑 PPT 重建。"
 ---
 
-用户查看统一使用主技能 `ppt/scripts/workbench.mjs build WORKSPACE RUN_ID` 生成的持久总画布；
-编辑、意见、审批和生成授权才使用 `serve` 的写操作服务。
+用户查看使用主技能 `ppt/scripts/workbench.mjs open WORKSPACE RUN_ID` 的本机总画布并复用会话；
+草稿自动保存到 Run，明确提交经过持久回执和原阶段校验。助手继续前先 `inspect` 读取记录。
+`build` / `export` 和“备份材料”只用于可选离线备份；旧离线记录才用 `capture-material` / `apply-material` 导入。
 查看与审批直接在画布对应节点/页面展开；不要再打开独立研究、风格、布局或重建评审 HTML。
 阶段快照 HTML 仅作为检查证据，交互统一留在总画布。具体交互以 `../ppt/references/workbench.md` 为准。
 
 # PPT Imagegen
 
-读取 [工作流与档位](references/workflow.md)，由主技能提供已校验的阶段输入。
+读取 [工作流与档位](references/workflow.md) 和 [整页生图合同](references/full-page-generation.md)，由主技能提供已校验的阶段输入。
+默认 `pipeline_contract=full-page-text-v1`、`render_mode=full-slide`：模型生成包含文字的完整页面。
+固定字体排版只作内容/布局参考，不把本地字形、底板或结构对象覆盖到模型页。
 owner: PPT Agent maintainer。review cadence: per-release。
 
 ## 工作方式
@@ -19,10 +22,10 @@ owner: PPT Agent maintainer。review cadence: per-release。
    必须先读 [候选差异与提示词规则](references/style-selection.md#candidate-diversity)，
    为每个方向独立编写构图、信息层级、配色、字形、图像媒介和禁用套路。
    同文案不等于同模板；换角度、换明暗或换名字不能算新风格。
-2. 页面规格确认后制作低成本布局稿，三页校准通过再展开整套。
+2. 页面规格确认后制作固定字体内容/布局参考，将参考图和完整文案送入模型生成低画质整页；三页校准通过再展开整套。
 3. 布局锁有效后制作三页最高画质校准稿；批准后才生成剩余页面。
 4. 保留原生输出，按真实解码尺寸区分原生 4K 和放大 4K。
-5. 首轮问题修复自动执行，第二轮按对应 Flow 审批；不能无限重试或降画质过门禁。
+5. 文字、数字、引用和视觉问题必须记录并修复新版本；执行只沿用范围内的有效授权。未知结果不重发，不能无限重试、叠本地字掩盖错字或降画质过门禁。
 
 ## 当前可执行能力
 
@@ -43,17 +46,19 @@ owner: PPT Agent maintainer。review cadence: per-release。
 
 `scripts/layout-preview.mjs` 提供 Flow 05 的三页校准准备。读取
 [布局准备合同](references/layout-preparation.md)，校验上游锁并使用明确字体和
-sharp/Pango 渲染固定字号内容层、配方、1280×720 PNG 与缩略图。Provider 未接通时
-仅生成标记清楚的视觉占位稿，不能批准校准或展开剩余页。返回任务时区分
-“内容层已渲染”和“图像 Provider 已执行”。恢复时用当前字体/runtime 重新 validate。
+sharp/Pango 渲染固定字号的内容/布局参考、配方、1280×720 PNG 与缩略图。
+参考稿告诉模型页面内容与安排，不规定最终字形；尚未生成模型页时不能批准校准或展开剩余页。
+返回任务时区分“参考稿已渲染”和“模型整页已生成”。恢复时用当前字体/runtime 重新 validate。
 
 `scripts/layout-visual.mjs` 提供校准页的 `plan` / `execute` / `inspect`。读取
-[Provider 执行合同](references/provider-execution.md)，先展示目标地址、完整视觉
-提示词、费用声明和 job_hash，由主技能取得一次请求的明确授权后再执行。
+[Provider 执行合同](references/provider-execution.md)，先展示目标地址、完整文案/布局
+提示词、参考 PNG 的路径/哈希/用途、费用声明和 job_hash，绑定准确请求授权后再执行。
+页面请求使用 `/images/edits` multipart，实际发送参考图；`data_scope` 为
+`full-page-content-layout-and-reference-image`。旧无附件视觉层授权不能用于该请求。
 真实凭据仅从执行环境读取；模拟模式限定本地回环且不读取凭据。请求沿用兼容
 Images API 的 `background=auto`、`output_format=png` 和 `moderation=auto` 字段，
 并分别记录请求尺寸与实际解码尺寸。已发送但结果
-不明的尝试不可自动重发。保存的视觉层仍不等于混合布局或校准通过。
+不明的尝试不可自动重发。保存模型整页仍不等于内容核对或校准通过。
 当真实输出仅有不超过 0.1% 的比例偏差时，按
 [近 16:9 规范化合同](references/aspect-normalization.md) 生成严格请求尺寸的
 确定性派生图，保留原图和审计标记；更大偏差继续隔离阻断。
@@ -62,9 +67,10 @@ Images API 的 `background=auto`、`output_format=png` 和 `moderation=auto` 字
 `max_requests` 为 0；该路径不读取密钥、不发送网络，也不修改旧任务。
 
 已有有效视觉结果时，使用 `scripts/layout-compose.mjs` 的 `compose` / `validate`
-/ `review`，见 [混合合成合同](references/layout-composition.md)。保留已渲染文字的
-原字形像素，只合成视觉背景、阅读底板和评审标记；不再次调用 Provider。三页
-齐全仍不是校准批准，模拟标记、未解决的视觉/字体/对比度问题不得移除。
+/ `review`，见 [整页评审工件合同](references/layout-composition.md)。该入口规范化模型页、
+生成缩略图并记录血缘，不叠加本地文字、阅读底板、结构对象或评审标记，不再次调用 Provider。
+保留的文字/结构层仅作参考；模拟状态和未批准状态由评审界面与元数据展示。
+三页齐全仍不是校准批准，未解决的文字、数字、引用、视觉或对比度问题不得移除。
 
 使用 `scripts/layout-calibration.mjs` 的 `review` / `inspect` / `record` 展示三页、
 记录逐页七项人工核对及问题/建议，见 [校准评审合同](references/layout-calibration.md)。
@@ -77,7 +83,7 @@ Images API 的 `background=auto`、`output_format=png` 和 `moderation=auto` 字
 `layout-full-review.mjs` 展示整套并记录当前版本核对/问题；整套审批归主技能。
 不得覆盖校准三页、复用过期校准代次或把整套批准当作最高画质请求授权。
 Flow 06 首先使用 `scripts/final-render-plan.mjs prepare/validate WORKSPACE RUN_ID FONT_FILE`
-生成并校验布局锁绑定的渲染模式计划。它保留封面/复杂页并让三页校准覆盖所用模式；
+生成并校验布局锁绑定的整页计划。所有页面均使用含文字整页模式；校准仍包含封面与复杂页；
 3840x2160 只是标准目标，不是已生成或原生 4K 证明，计划本身不发送请求。
 
 计划通过后，使用 `scripts/final-render.mjs execute WORKSPACE RUN_ID PLAN_JSON INPUT_JSON FONT_FILE --fixture`
@@ -88,10 +94,10 @@ Flow 06 首先使用 `scripts/final-render-plan.mjs prepare/validate WORKSPACE R
 放大并记录输入/输出哈希，绝不把衍生图标成原生 4K。请求中断、尺寸错误或解码失败保持
 `requires-review`，同一尝试不会自动重发。
 
-视觉层成功后必须调用 `scripts/final-compose.mjs WORKSPACE RUN_ID PLAN_JSON JOB_HASH FONT_FILE`，
-把批准文案、引用和阅读底板按锁定几何合成到 3840x2160 页面。文字以固定字号在
-3 倍分辨率重新渲染，不缩字、不重写正文；原生视觉层与完整页面保存在不同目录。
-目前带数据集、图表或指定素材的页面仍阻断，不能悄悄遗漏这些内容。
+最高画质整页成功后调用 `scripts/final-compose.mjs WORKSPACE RUN_ID PLAN_JSON JOB_HASH FONT_FILE`，
+登记完整模型页及标准 3840x2160 派生图的可重验血缘；本地文字、引用和结构对象只保留为参考层，不覆盖模型页。
+参考稿、Provider 原生整页与标准图分别保留。数据、图表和素材必须完整绑定并进入参考输入，
+缺失绑定或 Provider 使用权限须阻断，不能静默漏项。
 
 三页完整页面通过人工复核后，用 `final-render.mjs calibration-approve` 写入不可变校准批准；
 决定的 selected_versions 必须指向合成哈希，page_checks 每页包含七项检查与证据引用，
@@ -99,15 +105,15 @@ Flow 06 首先使用 `scripts/final-render-plan.mjs prepare/validate WORKSPACE R
 `final-render.mjs final-approve` 写入 `final-image-lock.json`，并为页面顺序、精确内容、
 布局保留、跨页连续性、素材重复、尺寸、4K 血缘和零阻断问题提供通过结果，再用
 `validate` 只读重验。批准命令绑定整套计划、合成版本、Provider 配置、字体和校准锁；
-验证器重新解码原图、重建完整页面并核对像素和批准。图像生成器不能自批。
+验证器重新解码原图、重放确定性尺寸处理并核对像素和批准；精确内容观察必须来自真实核对。图像生成器不能自批。
 完整页面锁不代表可编辑 PPT 已生成；Flow 07 仍需使用
 包内 `ppt-slide` 完成重建与验证。
 
-`scripts/final-review.mjs` 生成只读评审页，左右对照 Provider 原生视觉层与完整 4K 页面，
+`scripts/final-review.mjs` 生成只读评审页，对照 Provider 原生整页与标准 4K 页面，
 展示每页的模型、质量、渲染模式、尺寸、放大状态、问题和哈希。评审页不会写批准，也不会
 把“已生成”提升为“已锁定”。
 
-真实 Provider 兼容性/费用验证、完整数据/素材合成及完整交互评审仍为 missing evidence；
+真实 Provider 参考图协议兼容性、整页文字/数字准确度、最高画质和费用须有单独执行证据；
 不得把 dry-run 或占位稿描述为完整布局生成或 Provider 已验证。
 
 ## Output Contract
@@ -122,4 +128,4 @@ trust report 与 `reports/output_quality_scorecard.md` 记录真实验证范围�
 参照网关诊断、模型生命周期和 dry-run 规则时读取
 [Image API Workbench 集成说明](references/image-api-workbench-integration.md)。
 
-逐页低画质方案：页面规格在进入低画质阶段前必须携带独立 `visual_plan`。生成提示词、区域草图和页面文案绑定同一哈希；视觉层提示词不生成文字，低画质图只验证构图与视觉方向。
+逐页低画质方案：页面规格在进入低画质阶段前必须携带独立 `visual_plan`。完整文案、已解析数据、布局参考与实际附件均绑定请求哈希；低画质图同时核验模型文字、内容准确性、布局与视觉方向。旧视觉层请求/合成/批准只保留为历史，不静默用于新模式，不自动迁移 Run。

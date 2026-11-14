@@ -8,7 +8,7 @@ const isRecord = value => value !== null && typeof value === 'object' && !Array.
   (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
 export const PROFILES = Object.freeze({
   'style-preview': { quality: 'low', role: 'style-candidate' },
-  'layout-preview': { quality: 'low', role: 'layout-visual-layer' },
+  'layout-preview': { quality: 'low', role: 'layout-full-page' },
   'final-render': { quality: 'highest', role: 'final-native' }
 });
 const canonical = value => Array.isArray(value) ? value.map(canonical) :
@@ -18,7 +18,7 @@ export const requestHash = input => crypto.createHash('sha256').update(JSON.stri
 export function buildRequest(input, capability) {
   check(isRecord(input) && isRecord(capability), 'request-and-capability-required');
   check(typeof input.profile === 'string' && Object.hasOwn(PROFILES, input.profile), 'unsupported-profile');
-  check(typeof input.prompt === 'string' && input.prompt.trim() && input.prompt.length <= 16000, 'invalid-prompt');
+  check(typeof input.prompt === 'string' && input.prompt.trim() && input.prompt.length <= 120000, 'invalid-prompt');
   check(!/(sk-[\w-]{12,}|Bearer\s+\S+|(?:api[_-]?key|password|token|secret)\s*[:=]\s*\S+)/i.test(input.prompt), 'credential-shaped-prompt');
   check(typeof capability.model === 'string' && capability.model.trim(), 'model-required');
   check(typeof capability.evidence_ref === 'string' && capability.evidence_ref.trim(), 'capability-evidence-required');
@@ -36,7 +36,7 @@ export function buildRequest(input, capability) {
   if (input.profile === 'style-preview') check(input.count >= 4, 'four-to-six-style-candidates-required');
   else check(input.count === 1, 'page-scoped-request-required');
   check(input.render_mode === 'visual-layer' || input.render_mode === 'full-slide', 'render-mode-required');
-  if (input.exact_content === true) check(input.render_mode === 'visual-layer', 'exact-content-requires-visual-layer');
+  if (input.exact_content === true) check(input.render_mode === 'full-slide', 'exact-content-requires-full-page-review');
   check(typeof capability.pricing_ref === 'string' && capability.pricing_ref.trim(), 'price-evidence-required');
   const knownPricing = (capability.pricing_status === undefined || capability.pricing_status === 'known') &&
     Number.isFinite(capability.cost_per_image) && capability.cost_per_image > 0;

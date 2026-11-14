@@ -1,3 +1,4 @@
+import { FULL_PAGE_CONTRACT } from '../../_shared/scripts/full-page-contract.mjs';
 import { assertNoCanvasRejections } from '../../_shared/scripts/workbench-feedback.mjs';
 import { assert, record, hash, rejectCredentials, readJson, optionalJson, writeJson, withWriter, runDirectory } from '../../_shared/scripts/run-files.mjs';
 import { validDecision } from '../../ppt-research/scripts/research.mjs';
@@ -24,7 +25,7 @@ export async function finalPagesInWriter(ctx, ids, options) {
     const job = visual.job, receipt = visual.receipt;
     assert(job.fixture === false && receipt.fixture === false, 'synthetic-final-not-approvable');
     configurations.push(finalConfiguration(job));
-    pages.push({ page_id: id, composition_hash: manifest.composition_hash, composition_manifest_hash: hash(manifest),
+    pages.push({ pipeline_contract: FULL_PAGE_CONTRACT, content_manifest_hash: manifest.content_manifest_hash, local_text_role: 'reference-only', page_id: id, composition_hash: manifest.composition_hash, composition_manifest_hash: hash(manifest),
       composition_manifest: 'imagegen/final/compositions/' + manifest.composition_hash + '/manifest.json',
       job_hash: visual.job_hash, receipt_hash: hash(receipt), page_spec_hash: job.page_spec_hash,
       layout_composition_hash: job.layout_composition_hash, layout_manifest_hash: job.layout_manifest_hash,
@@ -54,7 +55,7 @@ function approveChecks(decision, scope, plan, pages) {
 
 function calibrationManifest(ctx, data, decision) {
   approveChecks(decision, 'final-calibration', ctx.plan, data.pages);
-  return { schema_version: 2, run_id: ctx.runId, plan_hash: hash(ctx.plan),
+  return { schema_version: 2, pipeline_contract: FULL_PAGE_CONTRACT, run_id: ctx.runId, plan_hash: hash(ctx.plan),
     layout_lock_hash: ctx.plan.layout_lock_hash, ...data, decision };
 }
 
@@ -98,7 +99,7 @@ export async function validateFinalCalibration(workspace, runId, plan, options =
 function imageLock(ctx, data, calibration, decision) {
   approveChecks(decision, 'final-image', ctx.plan, data.pages);
   assert(decision.calibration_lock_hash === hash(calibration) && hash(data.configuration) === hash(calibration.configuration), 'stale-final-calibration-configuration');
-  return { schema_version: 2, run_id: ctx.runId, plan_hash: hash(ctx.plan),
+  return { schema_version: 2, pipeline_contract: FULL_PAGE_CONTRACT, run_id: ctx.runId, plan_hash: hash(ctx.plan),
     layout_lock_hash: ctx.plan.layout_lock_hash, layout_manifest_hash: ctx.plan.layout_manifest_hash,
     calibration_lock_hash: hash(calibration), ...data, decision, issue_count: 0,
     final_image_locked: true, editable_ppt_ready: false };

@@ -1,3 +1,4 @@
+import { FULL_PAGE_CONTRACT } from '../../_shared/scripts/full-page-contract.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assert, hash, readJson, optionalJson, readBytes, writeJson, writeBytes, withWriter, runDirectory, failureCode } from '../../_shared/scripts/run-files.mjs';
@@ -18,7 +19,7 @@ async function planContext(workspace, runId, options) {
   const ctx = await context(workspace, runId), rt = await runtime(options);
   const smoke = await readJson(ctx.root, 'imagegen/layout/smoke/layout-smoke-manifest.json');
   const prep = await readJson(ctx.root, 'imagegen/layout/preparation/' + smoke.preparation_hash + '/manifest.json');
-  const plan = { schema_version: 1, run_id: runId, scope: 'full-deck-layout-preview',
+  const plan = { schema_version: 1, pipeline_contract: FULL_PAGE_CONTRACT, run_id: runId, scope: 'full-deck-layout-preview',
     calibration_lock_hash: approval.calibration_lock_hash, calibration_manifest_hash: hash(smoke),
     upstream: ctx.upstream, system: prep.plan.system, runtime: rt.fingerprint, canvas: prep.plan.canvas,
     ...(prep.plan.style_direction ? { style_direction: prep.plan.style_direction } : {}),

@@ -1,3 +1,5 @@
+import { contentLayerIds, sourceDisplay } from '../../_shared/scripts/source-display.mjs';
+import { FULL_PAGE_CONTRACT, fullPageContent } from '../../_shared/scripts/full-page-contract.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assert, hash, readJson, optionalJson, readBytes, writeJson, writeBytes, withWriter, runDirectory, failureCode } from '../../_shared/scripts/run-files.mjs';
@@ -5,6 +7,8 @@ import { bytesHash, loadImageDecoder } from './images-provider.mjs';
 import { finalContextInWriter, finalPageBasis, fontHash } from './final-context.mjs';
 import { inspectFinalRenderInWriter, finalImageLockFile, calibrationApprovalFile } from './final-render.mjs';
 import { renderStructuredScene } from '../../_shared/scripts/structured-scene.mjs';
+import { configureFontconfig } from '../../_shared/scripts/fontconfig-runtime.mjs';
+import { assertSceneMaterialCoverage } from '../../_shared/scripts/page-data-scene.mjs';
 import { withLayoutReadPass } from './layout-read-pass.mjs';
 
 const ownFile = fileURLToPath(import.meta.url);
@@ -13,11 +17,12 @@ const base = 'imagegen/final/compositions';
 const sha = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 const svg = body => '<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 1280 720">' + body + '</svg>';
 
-export async function renderFinalLayers(visual, recipe, system, plateOpacity, sharp, fontFile) {
-  assert(recipe.canvas.width === 1280 && recipe.canvas.height === 720 &&
-    !recipe.dataset_ids.length && !recipe.asset_ids.length, 'unsupported-final-content');
+export async function renderFinalLayers(visual, recipe, system, plateOpacity, sharp, fontFile, options={}) {
+  configureFontconfig();
+  assert(recipe.canvas.width === 1280 && recipe.canvas.height === 720, 'unsupported-final-content');
+  assertSceneMaterialCoverage(recipe);
   const layers = recipe.text_layers.filter(l => !['placeholder', 'issues'].includes(l.id));
-  assert(layers.length === recipe.regions.length + 1 && layers.at(-1).id === 'citations', 'invalid-final-content-sequence');
+  assert(hash(layers.map(l => l.id)) === hash(contentLayerIds(recipe)), 'invalid-final-content-sequence');
   const overlays = [], measured = [];
   for (const layer of layers) {
     assert(!layer.overflow, 'final-source-text-overflow');
@@ -33,14 +38,15 @@ export async function renderFinalLayers(visual, recipe, system, plateOpacity, sh
   }
   const content = await sharp({ create: { width: 3840, height: 2160, channels: 4, background: '#00000000' } })
     .composite(overlays).png().toBuffer();
-  const renderedScene = await renderStructuredScene(recipe.structured_scene, sharp, system, fontFile, 3);
+  const renderedScene = await renderStructuredScene(recipe.structured_scene, sharp, system, fontFile, 3, options);
   const structured = await sharp(Buffer.from(renderedScene.svg)).png().toBuffer();
-  const boxes = [...recipe.regions, { x: system.margin, y: 612, width: 1280 - 2 * system.margin, height: 60 }];
+  const boxes = layers.map(layer => layer.box);
   const plates = await sharp(Buffer.from(svg(boxes.map(b => '<rect x="' + b.x + '" y="' + b.y +
     '" width="' + b.width + '" height="' + b.height + '" fill="' + system.colors.paper +
     '" fill-opacity="' + plateOpacity + '"/>').join('')))).png().toBuffer();
-  const composite = await sharp(visual).flatten({ background: system.colors.paper })
-    .composite([{ input: plates }, { input: structured }, { input: content }]).png().toBuffer();
+  // These layers describe the fixed-font reference only. The model page is
+  // preserved exactly after the executor's audited size normalization.
+  const composite = visual;
   const thumbnail = await sharp(composite).resize(640, 360).png().toBuffer();
   return { files: { content, structured, plates, composite, thumbnail }, measured };
 }
@@ -49,26 +55,27 @@ async function inputs(ctx, jobHash, options) {
   const visual = await inspectFinalRenderInWriter(ctx, jobHash, options);
   const page = await finalPageBasis(ctx, visual.job.page_id);
   const sharp = loadImageDecoder(options.node_modules);
-  const basis = { schema_version: 1, plan_hash: hash(ctx.plan), page_id: page.page.page_id,
+  const basis = { schema_version: 1, pipeline_contract: FULL_PAGE_CONTRACT, plan_hash: hash(ctx.plan), page_id: page.page.page_id,
     job_hash: jobHash, receipt_hash: hash(visual.receipt), layout_manifest_hash: hash(page.composition),
     source_recipe_hash: hash(page.recipe), font_hash: await fontHash(options), versions: sharp.versions,
     renderer_source_hash: bytesHash(await readBytes(path.dirname(ownFile), path.basename(ownFile))),
-    policy: 'fixed-size-text-3x-v1', fixture: visual.job.fixture };
+    policy: 'model-full-page-no-local-overlays-v1', fixture: visual.job.fixture };
   const rendered = await renderFinalLayers(
     await readBytes(ctx.root, 'imagegen/final/jobs/' + jobHash + '/final-image.png'),
-    page.recipe, page.system, page.composition.recipe.plate_opacity, sharp, options.font_file);
+    page.recipe, page.system, 0, sharp, options.font_file, {root:ctx.root});
   return { basis, visual, page, rendered };
 }
 
 function manifestFor(c) {
   const compositionHash = hash(c.basis), folder = base + '/' + compositionHash;
-  return { schema_version: 1, composition_hash: compositionHash, basis: c.basis, page_id: c.basis.page_id,
+  return { schema_version: 1, pipeline_contract: FULL_PAGE_CONTRACT, local_text_role: 'reference-only', content_authority: 'approved-page-spec', content_manifest: fullPageContent(c.page.recipe), content_manifest_hash: hash(fullPageContent(c.page.recipe)), composition_hash: compositionHash, basis: c.basis, page_id: c.basis.page_id,
     files: Object.fromEntries(Object.keys(c.rendered.files).map(k => [k, folder + '/' + k + '.png'])),
     hashes: Object.fromEntries(Object.entries(c.rendered.files).map(([k,v]) => [k, bytesHash(v)])),
     content: c.rendered.measured, structured_objects: c.page.composition.recipe.structured_objects, structured_scene: c.page.recipe.structured_scene,
+    source_display: sourceDisplay(c.page.recipe), source_evidence: c.page.recipe.source_evidence??[], asset_provenance: c.page.recipe.structured_scene.pictures??[],
     structured_layer_hash: c.page.composition.recipe.structured_layer_hash, canvas: { width: 3840, height: 2160 },
-    copy_hash: hash(c.page.spec.copy), issues: ['final-human-review-required'],
-    content_native_4k: true, visual_native_4k: c.visual.receipt.native_4k_verified,
+    copy_hash: hash(c.page.spec.copy), normalization: { requested_dimensions: c.visual.receipt.requested_dimensions, decoded_dimensions: c.visual.receipt.decoded_dimensions, standard_dimensions: c.visual.receipt.standard_dimensions, aspect_normalized: c.visual.receipt.aspect_normalized, native_4k_verified: c.visual.receipt.native_4k_verified }, issues: ['final-human-review-required', ...c.visual.receipt.issues],
+    content_native_4k: c.visual.receipt.native_4k_verified, visual_native_4k: c.visual.receipt.native_4k_verified,
     visual_upscaled_4k: c.visual.receipt.upscaled_4k, final_image_locked: false };
 }
 

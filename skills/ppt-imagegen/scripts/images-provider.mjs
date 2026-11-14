@@ -16,14 +16,15 @@ export const nearAspectPolicy = Object.freeze({
   kernel: 'lanczos3'
 });
 
-export function providerEndpoint(baseUrl, fixture = false) {
+export function providerEndpoint(baseUrl, fixture = false, operation = 'generations') {
   assert(typeof baseUrl === 'string' && baseUrl.length <= 512, 'provider-endpoint-required');
   let url;
   try { url = new URL(baseUrl); } catch { throw new Error('invalid-provider-endpoint'); }
   assert(!url.username && !url.password && !url.search && !url.hash && /^\/[a-z0-9/_-]*$/i.test(url.pathname), 'unsafe-provider-endpoint');
   if (fixture) assert(url.protocol === 'http:' && url.hostname === '127.0.0.1', 'fixture-requires-loopback-endpoint');
   else assert(url.protocol === 'https:', 'provider-https-required');
-  return url.origin + url.pathname.replace(/\/+$/, '') + '/images/generations';
+  assert(['generations', 'edits'].includes(operation), 'invalid-provider-operation');
+  return url.origin + url.pathname.replace(/\/+$/, '') + '/images/' + operation;
 }
 
 export function loadImageDecoder(nodeModules) {
@@ -89,16 +90,27 @@ export async function normalizeNearAspect(decoded, requestedWidth, requestedHeig
   };
 }
 
-export async function sendGeneration({ endpoint, payload, timeout_ms, api_key, fixture }) {
-  assert(typeof endpoint === 'string' && endpoint.endsWith('/images/generations') &&
-    providerEndpoint(endpoint.slice(0, -'/images/generations'.length), fixture) === endpoint, 'invalid-provider-endpoint');
+export async function sendGeneration({ endpoint, payload, timeout_ms, api_key, fixture, reference_images = [] }) {
+  const operation = endpoint?.endsWith('/images/edits') ? 'edits' : 'generations';
+  const suffix = '/images/' + operation;
+  assert(typeof endpoint === 'string' && endpoint.endsWith(suffix) &&
+    providerEndpoint(endpoint.slice(0, -suffix.length), fixture, operation) === endpoint, 'invalid-provider-endpoint');
+  assert(Array.isArray(reference_images) && (operation === 'edits' ? reference_images.length > 0 && reference_images.length <= 4 : reference_images.length === 0), 'provider-reference-images-required');
+  let body, headers = fixture ? {} : { Authorization: 'Bearer ' + api_key };
+  if (operation === 'edits') {
+    body = new FormData();
+    for (const [key, value] of Object.entries(payload)) body.append(key, String(value));
+    for (const image of reference_images) {
+      assert(record(image) && Buffer.isBuffer(image.bytes) && image.bytes.length <= imageLimit && image.mime_type === 'image/png' && bytesHash(image.bytes) === image.sha256, 'provider-reference-image-changed');
+      body.append('image[]', new Blob([image.bytes], { type: image.mime_type }), image.sha256 + '.png');
+    }
+  } else { headers['Content-Type'] = 'application/json'; body = JSON.stringify(payload); }
   assert(Number.isInteger(timeout_ms) && timeout_ms >= 50 && timeout_ms <= 180000, 'invalid-provider-timeout');
   assert(fixture || (typeof api_key === 'string' && api_key.length > 0 && !/[\r\n]/.test(api_key)), 'provider-credential-required');
   let response, bytes;
   try {
     response = await fetch(endpoint, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(timeout_ms),
-      headers: { 'Content-Type': 'application/json', ...(fixture ? {} : { Authorization: 'Bearer ' + api_key }) },
-      body: JSON.stringify(payload) });
+      headers, body });
     if (response.status !== 200) { await response.body?.cancel(); throw new Error('provider-http-' + response.status); }
     assert((response.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase() === 'application/json', 'provider-json-required');
     const declared = response.headers.get('content-length');

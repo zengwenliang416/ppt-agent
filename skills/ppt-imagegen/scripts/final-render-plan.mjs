@@ -1,3 +1,4 @@
+import { FULL_PAGE_CONTRACT, assertFullPage } from '../../_shared/scripts/full-page-contract.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assert, record, hash, rejectCredentials, readJson, optionalJson, readBytes, writeJson, writeText, withWriter, runDirectory, failureCode } from '../../_shared/scripts/run-files.mjs';
@@ -10,12 +11,6 @@ export const renderModePlanFile = finalDirectory + '/render-mode-plan.json';
 const id = value => typeof value === 'string' && /^[a-z0-9][a-z0-9-]{0,79}$/.test(value);
 const sha = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 
-function chooseMode(page, index, total) {
-  const lowText = page.visual_weight === 'high' && page.density === 'low' &&
-    !page.dataset_ids?.length && !page.asset_ids?.length && !page.quantitative &&
-    Object.values(page.copy ?? {}).join('').length <= 160;
-  return lowText && (index === 0 || index === total - 1) ? 'full-slide' : 'visual-layer';
-}
 
 export function buildRenderModePlan(layoutManifest, lock, sourceHash, pageSpecs, calibrationIds) {
   rejectCredentials({ layoutManifest, lock, pageSpecs, calibrationIds });
@@ -26,13 +21,13 @@ export function buildRenderModePlan(layoutManifest, lock, sourceHash, pageSpecs,
   assert(Array.isArray(pageSpecs) && pages.every(p => pageSpecs.some(s => s.page_id === p.page_id)), 'final-page-specs-required');
   assert(Array.isArray(calibrationIds) && calibrationIds.length === 3 && new Set(calibrationIds).size === 3 &&
     calibrationIds.every(id => pages.some(p => p.page_id === id)), 'final-calibration-page-set-required');
-  const modes = pages.map((p, index) => ({ page_id: p.page_id, mode: chooseMode(pageSpecs.find(s => s.page_id === p.page_id), index, pages.length),
-    rationale: 'preserve-approved-layout-with-deterministic-exact-overlays',
-    exact_content_risk: 'requires-deterministic-overlay',
-    deterministic_overlays: ['title', 'copy', 'data', 'citations', 'logos', 'approved-assets'],
+  const modes = pages.map((p, index) => ({ page_id: p.page_id, mode: 'full-slide',
+    rationale: 'model-renders-complete-page-from-approved-content-and-layout-reference',
+    exact_content_risk: 'requires-human-text-number-citation-verification',
+    deterministic_overlays: [], local_text_role: 'reference-only',
     page_spec_hash: hash(pageSpecs.find(s => s.page_id === p.page_id)),
     layout_composition_hash: p.composition_hash, layout_manifest_hash: p.manifest_hash,
-    preserved_regions: 'all-approved-content-and-safe-regions', editable_regions: 'visual-layer-detail-only',
+    preserved_regions: 'all-approved-content-and-safe-regions', editable_regions: 'complete-page-including-typography',
     validation_profile: 'final-render', request_dependencies: { layout_lock_hash: hash(lock), source_hash: sourceHash } }));
   const calibration_page_ids = [...calibrationIds];
   for (const mode of new Set(modes.map(p => p.mode))) {
@@ -40,7 +35,7 @@ export function buildRenderModePlan(layoutManifest, lock, sourceHash, pageSpecs,
       calibration_page_ids[1] = modes.find(p => p.mode === mode).page_id;
     }
   }
-  return { schema_version: 1, scope: 'flow-06-final-render', layout_lock_hash: hash(lock), layout_manifest_hash: hash(layoutManifest),
+  return { schema_version: 1, pipeline_contract: FULL_PAGE_CONTRACT, scope: 'flow-06-final-render', layout_lock_hash: hash(lock), layout_manifest_hash: hash(layoutManifest),
     source_hash: sourceHash, canvas: { width: 3840, height: 2160 }, target_quality: 'highest', standard_4k: { width: 3840, height: 2160 },
     pages: modes, calibration_page_ids: [...new Set(calibration_page_ids)], provider_execution: false,
     final_calibration_approved: false, final_image_locked: false,
@@ -98,7 +93,7 @@ export async function validateFinalRenderPlanInWriter(workspace, runId, options 
     const validation = await validateLayoutLockInWriter(workspace, runId, options);
     const inputs = await readPlanInputs(workspace, runId);
     assert(validation.layout_lock_hash === hash(inputs.lock), 'layout-lock-validation-required');
-    const plan = await readJson(root, renderModePlanFile), expected = buildRenderModePlan(inputs.manifest, inputs.lock, inputs.sourceHash, inputs.pageSpecs, inputs.calibrationIds);
+    const plan = await readJson(root, renderModePlanFile); assertFullPage(plan); const expected = buildRenderModePlan(inputs.manifest, inputs.lock, inputs.sourceHash, inputs.pageSpecs, inputs.calibrationIds);
     assert(hash(plan) === hash(expected) && plan.provider_execution === false && plan.final_calibration_approved === false && plan.final_image_locked === false, 'invalid-final-render-plan');
     assert((await readBytes(root, finalDirectory + '/render-mode-review.html')).equals(Buffer.from(reviewHtml(expected))), 'final-render-review-changed');
     return { valid: true, stage: 'final_render_planning', plan_hash: hash(plan), calibration_page_ids: plan.calibration_page_ids,

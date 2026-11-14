@@ -1,9 +1,11 @@
-# Flow 05 Calibration Preparation
+# Flow 05 Content And Layout Reference Preparation
 
-This is the deterministic, Provider-unavailable preparation path, not a complete
-Flow 05 implementation. It generates three explicitly blocked content/geometry
-previews. It cannot issue calibration approval, generate the remaining pages,
-or write layout-lock.json. Never relabel its placeholders as generated visuals.
+This deterministic preparation path renders the fixed-font content/layout
+reference for three calibration pages. The reference tells the image model what
+the complete page contains and how it is arranged; it does not determine the
+final visual font. It cannot issue calibration approval or write layout-lock.json.
+Never relabel a reference/placeholder as a generated page. The subsequent model
+request follows full-page-generation.md and actually attaches the reference PNG.
 
 ## Inputs And Runtime
 
@@ -55,12 +57,14 @@ The content SVG embeds rendered glyph PNG layers. It is not editable vector text
 or an editable PPT. The recipe retains exact text, geometry, measured sizes,
 page-spec/renderer/font hashes and layer lineage. The composite is 1280x720; the
 320x180 thumbnail is derived locally without another Provider call. No dimensions
-are reported as Provider-native, since the visual layer was not generated.
+are reported as Provider-native, since no model page has been generated.
 
-Data/chart and Logo/asset placement are not yet implemented. Referencing them
-adds explicit blocking Issues; the preparation cannot certify exact data or
-asset presentation. The visual placeholder and font/style review also block every
-page, even when all text fits. No readiness/approval operation is exposed here.
+Data, chart and asset objects must be explicitly bound and resolved into the
+shared scene; unbound or unsupported content adds blocking Issues. A rendered
+reference cannot certify the later model page's exact data, text or asset presentation.
+Assets included in a transmitted reference also need provider_reference permission.
+The placeholder and pending review block page approval even when all reference
+text fits. No readiness/approval operation is exposed here.
 
 ## Durable Output
 
@@ -79,16 +83,16 @@ an unchanged, valid bundle is reused. Corrupted existing artifacts fail rather
 than being silently overwritten. Orphan partial files are not authority without
 a committed manifest; page rendering failures remain explicit per-page records.
 
-For an explicitly authorized initial calibration visual layer, use the separate
-layout-visual CLI described in provider-execution.md. Use the separate compositor
-in layout-composition.md for a new mixed preview; neither path overwrites this
-preparation's placeholder composite or approves calibration.
+For an authorized calibration model page, use the separate layout-visual CLI
+described in provider-execution.md. Its prompt contains complete semantic content
+and its multipart request carries the exact reference PNG. Then use
+layout-composition.md to normalize and register the model page without local
+text overlays; neither step overwrites this reference or approves calibration.
 
 Validation checks upstream locks, lineage, confined paths, hashes and decoded PNG
 dimensions. It reports layout_calibration_blocked even for valid preparation
-artifacts. Real visual-layer generation, smoke approval, remaining-page expansion,
-repairs/annotations, mixed asset/data rendering and the zero-Issue layout lock
-remain missing evidence.
+artifacts. Reference generation alone provides no evidence of real model text
+accuracy, calibration approval, remaining-page generation or a zero-Issue layout lock.
 
 ## Local Checks
 
