@@ -18,7 +18,7 @@
   const allPages = data.chapters.flatMap(chapter => chapter.pages);
   const pageById = new Map(allPages.map(page => [page.id, page]));
   const intakeOpen = data.intake?.stage === 'brief' && data.intake.fields.length > 0;
-  const pending = { section_order: null, page_orders: null, nodes: new Map(), style_id: null, marks: [] };
+  const pending = { section_order: null, page_orders: null, nodes: new Map(), style_id: null, marks: [], marker_drafts: {} };
   let reorder = null, editing = null;
   $('project-title').textContent = data.title;
   $('mode-label').textContent = live ? '任务画布' : data.demo ? '模板演示' : intakeOpen ? '待填写' : '只读快照';
@@ -113,7 +113,7 @@
   function imageSlot(page, stage, item) {
     const slot = make('button', 'image-slot');
     slot.type = 'button'; slot.dataset.pageId = page.id; slot.dataset.stage = stage;
-    slot.setAttribute('aria-label', '放大标记 ' + page.id + ' 的画面预留位');
+    slot.setAttribute('aria-label', (item?.placeholder ? '查看准备稿 ' : '查看画面 ') + page.id);
     const frame = make('div', 'image-frame'), content = make('div', 'image-content');
     if (item?.image) { const img = make('img'); img.src = item.image; img.alt = page.title; img.draggable = false; img.onload = () => fitImageContent(frame); content.append(img); }
     else content.append(make('span', 'slot-empty', '画面预留'));
@@ -122,7 +122,7 @@
     paintMarks(content, slotMarks);
     frame.append(content); slot.append(frame);
     slot.addEventListener('click', event => { event.stopPropagation();
-      if(live&&window.pptWorkbenchReview){window.pptWorkbenchImageMark=pageId=>{const target=pageById.get(pageId);const preview=data.previews[stage].find(p=>p.page_id===pageId);if(!target||!preview?.image){live.message('当前页尚无可标记的画面，请刷新任务后查看。');return;}window.pptWorkbenchReview.close();openMarker(target,stage,preview);};window.pptWorkbenchReview.open(stage,page.id,false,true);return;}
+      if(live&&window.pptWorkbenchReview){window.pptWorkbenchImageMark=pageId=>{const target=pageById.get(pageId);const preview=data.previews[stage].find(p=>p.page_id===pageId);if(!target||!preview?.image||preview.placeholder){live.message('当前页尚无可标记的生成画面；准备稿仅供内容与几何检查。');return;}window.pptWorkbenchReview.close();openMarker(target,stage,preview);};window.pptWorkbenchReview.open(stage,page.id,false,true);return;}
       openMarker(page, stage, item || null); });
     requestAnimationFrame(() => fitImageContent(frame));
     return slot;
@@ -131,11 +131,14 @@
     const stage = node.id === 'layout' ? 'layout' : 'final';
     const source = node.id === 'layout' ? data.previews.layout : data.previews[modes.final];
     const markable = stage === 'layout' || modes.final === 'final';
-    const entries = node.id === 'layout' && modes.layout === 'calibration' ? allPages.slice(0, 3) : allPages;
+    const calibrationIds = data.runtime?.layout_calibration_page_ids;
+    const entries = node.id === 'layout' && modes.layout === 'calibration' ?
+      (calibrationIds ? calibrationIds.map(id => pageById.get(id)).filter(Boolean) : allPages.slice(0, 3)) : allPages;
     const grid = make('div', 'gallery-grid');
     for (const page of entries) {
       const item = source.find(preview => preview.page_id === page.id), tile = make('div', 'gallery-tile');
       tile.append(markable ? imageSlot(page, stage, item) : miniature(page.title, '', item?.image), make('p', '', page.id + '  ' + page.title));
+      if (item?.note) tile.append(make('p', 'gallery-note', item.note));
       if(live&&!markable){const button=make('button','','查看与审批');button.onclick=e=>{e.stopPropagation();window.pptWorkbenchReview.open('editable:'+page.id,page.id);};tile.append(button);}
       grid.append(tile);
     }
@@ -208,6 +211,11 @@
     if (selected) selected = scene.find(n => n.id === selected.id) || null;
     fit ? fitAll() : transform();
   }
+  window.pptWorkbenchSelectPage=pageId=>{
+    if(!pageById.has(pageId))return;
+    selected=scene.find(node=>node.kind==='page'&&node.pageId===pageId)??null;
+    document.querySelectorAll('.node.page').forEach(node=>node.classList.toggle('selected',node.dataset.nodeId==='page-'+pageId));
+  };
   window.pptWorkbenchNodeEdit=pageId=>{if(!pageById.has(pageId))return;window.pptWorkbenchReview?.close();openEditor({id:'page-'+pageId,kind:'page',title:pageById.get(pageId).title});};
   function showDetail(node) {
     selected = node;
@@ -318,7 +326,7 @@
     return null;
   }
   function markPending() {
-    material?.setDraft('canvas',data.runtime.snapshot_hash,{section_order:pending.section_order,page_orders:pending.page_orders,nodes:[...pending.nodes.values()],style_id:pending.style_id,marks:pending.marks});
+    material?.setDraft('canvas',data.runtime.snapshot_hash,{section_order:pending.section_order,page_orders:pending.page_orders,nodes:[...pending.nodes.values()],style_id:pending.style_id,marks:pending.marks,marker_drafts:pending.marker_drafts});
     const changed = pending.section_order || pending.page_orders || pending.nodes.size || pending.style_id || pending.marks.length;
     $('save-structure').hidden = !changed;
   }
@@ -348,46 +356,99 @@
       submitted_at: new Date().toISOString(),
       section_order: pending.section_order || data.chapters.map(chapter => chapter.id), page_orders: pending.page_orders, nodes: [...pending.nodes.values()], style_id: pending.style_id, marks: pending.marks };
     if (live) {
-      if (pending.marks.length) { void live.marks(pending.marks); return; }
+      if (pending.marks.length) { void submitMarks(); return; }
       void live.send({ type: 'structure', input: { ...payload, style_id: null, marks: [] } }); return;
     }
     downloadOperation('structure', payload, null, 'ppt-structure-response.json');
     $('announcement').textContent = '已下载结构调整，尚未写审批锁';
   };
   const roundUnit = value => Math.round(Math.max(0, Math.min(1, value)) * 10000) / 10000;
-  let marker = null, marking = null;
+  let marker = null, marking = null, selectedMark = null;
+  const pageNavigation=window.pptPageNavigation;
+  const markerPages=()=>marker?(data.previews[marker.stage]??[]).filter(item=>item.image&&!item.placeholder&&pageById.has(item.page_id)):[];
+  function navigateMarker(delta){
+    if(!marker||marking)return;
+    const pages=markerPages(),index=pages.findIndex(item=>item.page_id===marker.page.id),next=pages[index+delta];
+    if(index<0||!next)return;
+    openMarker(pageById.get(next.page_id),marker.stage,next);$('mark-stage').focus({preventScroll:true});
+  }
+  const markerNavigation=pageNavigation.controls(navigateMarker);markerNavigation.root.id='mark-page-navigation';
+  const markerHint=make('p','page-navigation-hint',pageNavigation.hint+'；仅切换可标记图片，拖动仍用于框选。');
+  $('mark-stage').before(markerNavigation.root,markerHint);$('mark-stage').tabIndex=0;
+  pageNavigation.bind($('mark-dialog'),{surface:'#mark-content',canNavigate:()=>$('mark-dialog').open&&Boolean(marker)&&!marking,navigate:navigateMarker});
+  const markerKey = target => JSON.stringify([target.page.id, target.stage, target.image_hash]);
+  const editableMarks = () => pending.marks.filter(mark => mark.page_id === marker.page.id && mark.stage === marker.stage && mark.image_hash === marker.image_hash);
+  const markerError = make('p', 'mark-error'); markerError.id = 'mark-error'; markerError.setAttribute('role', 'alert'); markerError.hidden = true;
+  const markerTarget = make('p', 'mark-target'); markerTarget.id = 'mark-target'; markerTarget.setAttribute('aria-live', 'polite');
+  const newMark = make('button', 'mark-new', '填写新框说明'); newMark.type = 'button'; newMark.id = 'mark-new';
+  $('mark-readout').before(markerTarget, newMark, markerError);
+  $('mark-comment').setAttribute('aria-describedby', 'mark-target mark-error');
+  new ResizeObserver(() => { if ($('mark-dialog').open) fitImageContent($('mark-frame')); }).observe($('mark-frame'));
+  function showMarkerError(message = '') { markerError.textContent = message; markerError.hidden = !message; }
+  function rememberMarkerDraft() {
+    if (!marker) return;
+    pending.marker_drafts[markerKey(marker)] = { text: $('mark-comment').value, selected: selectedMark ? editableMarks().indexOf(selectedMark) : null };
+  }
+  function refreshMarker() {
+    const content = $('mark-content'), marks = marksFor(marker.page.id, marker.stage, marker.image_hash);
+    content.querySelectorAll('.mark-box').forEach(box => box.remove());
+    paintMarks(content, marks);
+    [...content.querySelectorAll('.mark-box')].forEach((box, index) => box.classList.toggle('mark-selected', marks[index] === selectedMark));
+    markerTarget.textContent = selectedMark ? '正在编辑框 ' + (marks.indexOf(selectedMark) + 1) + ' 的说明；输入会立即更新。再次拉框可新增同说明标记。' : '当前文字会用于下一个新框。先写说明或先拉框都可以。';
+    refreshMarkList();
+  }
+  function selectMark(mark) {
+    selectedMark = mark; $('mark-comment').value = mark.note ?? '';
+    showMarkerError(); rememberMarkerDraft(); markPending(); refreshMarker(); $('mark-comment').focus();
+  }
+  newMark.onclick = () => {
+    selectedMark = null; $('mark-comment').value = '';
+    showMarkerError(); rememberMarkerDraft(); markPending(); refreshMarker(); $('mark-comment').focus();
+  };
+  $('mark-comment').addEventListener('input', () => {
+    if (!marker) return;
+    if (selectedMark) selectedMark.note = $('mark-comment').value.trim();
+    showMarkerError(); rememberMarkerDraft(); markPending(); refreshMarker();
+  });
   function canSubmitFeedback() {
     if (pending.section_order || pending.page_orders || pending.nodes.size) { live.message('请先保存结构调整，再选择风格或标记画面。'); return false; }
     return true;
   }
   function openMarker(page, stage, item) {
+    if (item?.placeholder) { if(live)live.message('准备稿只提供内容与布局参考，尚无模型整页结果，不能框选或批准。');return; }
     if (live && (!canSubmitFeedback() || !item?.image)) { live.message('请先保存结构调整，并在已生成的图片上标记。'); return; }
+    rememberMarkerDraft();
     marker = { page, stage, image_hash: item?.image_hash ?? null };
+    window.pptWorkbenchSelectPage(page.id);window.pptWorkbenchReview?.selectPage(page.id);
+    const navigationPages=markerPages();markerNavigation.update(navigationPages.findIndex(p=>p.page_id===page.id),navigationPages.length);
+    const draft = pending.marker_drafts[markerKey(marker)], marks = editableMarks();
+    selectedMark = Number.isInteger(draft?.selected) ? marks[draft.selected] ?? null : draft ? null : marks.find(mark => !mark.note?.trim()) ?? marks.at(-1) ?? null;
     $('mark-title').textContent = (stage === 'layout' ? '低画质' : '高画质') + ' · ' + page.id + ' ' + page.title;
     $('mark-note-copy').textContent = item?.image ? '在放大的原图上拉框。记录的是这张图内部的比例，不是概览图上的位置。' : '这页还没有画面，框会记在 16:9 预留位上。真正的图到来后，需要按新图重新标记。';
-    $('mark-comment').value = ''; $('mark-readout').textContent = '';
+    $('mark-comment').value = draft?.text ?? selectedMark?.note ?? ''; $('mark-readout').textContent = ''; showMarkerError();
     const content = $('mark-content'); content.replaceChildren();
     if (item?.image) { const img = make('img'); img.src = item.image; img.alt = page.title; img.draggable = false; img.onload = () => fitImageContent($('mark-frame')); content.append(img); }
     else content.append(make('span', 'slot-empty', '画面预留'));
-    paintMarks(content, marksFor(page.id, stage, marker.image_hash));
-    refreshMarkList();
+    refreshMarker(); rememberMarkerDraft(); markPending();
     if (!$('mark-dialog').open) $('mark-dialog').showModal();
     requestAnimationFrame(() => fitImageContent($('mark-frame')));
   }
   function refreshMarkList() {
     const marks = marksFor(marker.page.id, marker.stage, marker.image_hash);
     $('mark-list').replaceChildren(...marks.map((mark, index) => {
-      const row = make('li');
-      row.append(make('span', '', '框 ' + (index + 1) + '  ' + mark.box.x + ',' + mark.box.y + '  ' + (mark.note || '未写说明')));
+      const row = make('li'); row.classList.toggle('selected', mark === selectedMark);
+      const edit = make(mark.saved ? 'span' : 'button', 'mark-edit', '框 ' + (index + 1) + '  ' + mark.box.x + ',' + mark.box.y + '  ' + (mark.note || '未写说明'));
+      if (!mark.saved) { edit.type = 'button'; edit.setAttribute('aria-label', '编辑框 ' + (index + 1) + ' 说明'); edit.setAttribute('aria-pressed', String(mark === selectedMark)); edit.onclick = () => selectMark(mark); }
+      row.append(edit);
       const remove = make('button', '', '删除'); remove.type = 'button';
       if (mark.saved) { remove.disabled = true; remove.textContent = '已提交'; }
-      remove.addEventListener('click', () => { pending.marks = pending.marks.filter(item => item !== mark); markPending(); openMarker(marker.page, marker.stage, currentPreview()); });
+      remove.addEventListener('click', () => {
+        pending.marks = pending.marks.filter(item => item !== mark);
+        if (selectedMark === mark) selectedMark = null;
+        showMarkerError(); rememberMarkerDraft(); markPending(); refreshMarker();
+      });
       row.append(remove); return row;
     }));
-  }
-  function currentPreview() {
-    const source = marker.stage === 'layout' ? data.previews.layout : data.previews.final;
-    return source.find(item => item.page_id === marker.page.id) || null;
   }
   function contentPoint(event) {
     const rect = $('mark-content').getBoundingClientRect();
@@ -415,18 +476,37 @@
     const box = { x: roundUnit(Math.min(marking.x, point.x)), y: roundUnit(Math.min(marking.y, point.y)), width: roundUnit(Math.abs(point.x - marking.x)), height: roundUnit(Math.abs(point.y - marking.y)) };
     marking = null; $('mark-content').querySelector('.mark-draft')?.remove();
     if (box.width < 0.01 || box.height < 0.01) return;
-    pending.marks.push({ page_id: marker.page.id, stage: marker.stage, region_id: 'visual', image_hash: marker.image_hash, box, note: $('mark-comment').value.trim() });
-    markPending(); openMarker(marker.page, marker.stage, currentPreview());
+    selectedMark = { page_id: marker.page.id, stage: marker.stage, region_id: 'visual', image_hash: marker.image_hash, box, note: $('mark-comment').value.trim() };
+    pending.marks.push(selectedMark);
+    showMarkerError(); rememberMarkerDraft(); markPending(); refreshMarker();
     $('announcement').textContent = '已按原图比例记下标记，尚未写审批锁';
   });
-  $('mark-done').onclick = () => {
-    if (live && pending.marks.length) {
-      if (pending.marks.some(m => !m.note.trim())) { live.message('请为框选区域填写修改说明；可删除空标记后重新框选。'); return; }
-      void live.marks(pending.marks); return;
+  const cancelMarkGesture=()=>{marking=null;$('mark-content').querySelector('.mark-draft')?.remove();};
+  $('mark-content').addEventListener('pointercancel',cancelMarkGesture);
+  $('mark-dialog').addEventListener('close',cancelMarkGesture);window.addEventListener('blur',cancelMarkGesture);
+  async function submitMarks() {
+    rememberMarkerDraft(); markPending();
+    const missing = pending.marks.find(mark => !mark.note?.trim());
+    if (missing) {
+      const page = pageById.get(missing.page_id), preview = data.previews[missing.stage]?.find(item => item.page_id === missing.page_id && item.image_hash === missing.image_hash);
+      if (page && preview && !preview.placeholder) { openMarker(page, missing.stage, preview); selectMark(missing); }
+      const index = marksFor(missing.page_id, missing.stage, missing.image_hash).indexOf(missing) + 1;
+      showMarkerError('尚未提交：' + (missing.stage === 'layout' ? '低画质' : '高画质') + ' · ' + missing.page_id + ' 的框 ' + index + ' 未写说明。请填写该框说明，或删除不需要的框。');
+      $('mark-comment').focus(); return false;
     }
-    $('mark-dialog').close();
-  };
-  $('mark-dialog').addEventListener('close', () => render(false));
+    if (live && pending.marks.length) {
+      const button = $('mark-done'); button.disabled = true; showMarkerError();
+      try {
+        const result = await live.marks(pending.marks);
+        if (!result) showMarkerError($('live-status')?.querySelector('span')?.textContent || $('material-status')?.textContent || '标记尚未提交，请核对当前任务状态后重试。');
+        return result;
+      } catch (error) { showMarkerError(error.message || '标记尚未提交，输入和框选已保留。'); return false; }
+      finally { button.disabled = false; }
+    }
+    $('mark-dialog').close(); return true;
+  }
+  $('mark-done').onclick = () => { void submitMarks(); };
+  $('mark-dialog').addEventListener('close', () => { rememberMarkerDraft(); markPending(); marking = null; render(false); });
   function drawEdges() {
     $('connections').querySelectorAll('.connection').forEach(edge => edge.remove());
     const map = new Map(scene.map(node => [node.id, node]));
@@ -532,6 +612,8 @@
   $('zoom-in').onclick = () => zoom(scale * 1.2); $('zoom-out').onclick = () => zoom(scale / 1.2); $('reset-zoom').onclick = () => zoom(1);
   $('hand-tool').onclick = () => setHand(true); $('select-tool').onclick = () => setHand(false);
   $('detail-close').onclick = () => { $('inspector').hidden = true; viewport.focus(); }; $('detail-focus').onclick = () => selected && focusNode(selected);
+  const navigationHelp=make('dt','','查看页面'),navigationHelpText=make('dd','',pageNavigation.hint+'。查看、放大和框选窗口内通用；输入与方案编辑保留自身按键，首末页不循环。');
+  $('help-dialog').querySelector('dl').append(navigationHelp,navigationHelpText);
   $('help-open').onclick = () => $('help-dialog').showModal(); document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => $(b.dataset.close).close());
   viewport.addEventListener('wheel', e => {
     const scroller = e.target.closest('.gallery .node-body');
@@ -580,7 +662,7 @@
   viewport.addEventListener('pointerup', endPointer); viewport.addEventListener('pointercancel', endPointer);
   $('minimap').addEventListener('pointerdown', e => { const r = $('minimap').getBoundingClientRect(); const x = Math.max(0, Math.min(1, (e.clientX - r.left - 7) / (r.width - 14))); const y = Math.max(0, Math.min(1, (e.clientY - r.top - 7) / (r.height - 14))); tx = viewport.clientWidth / 2 - x * width * scale; ty = viewport.clientHeight / 2 - y * height * scale; transform(); });
   document.addEventListener('keydown', e => {
-    if (e.altKey || e.metaKey || e.ctrlKey || e.target.closest('input,textarea,select,[contenteditable=true]')) return;
+    if (e.defaultPrevented || e.altKey || e.metaKey || e.ctrlKey || e.target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"])')) return;
     if (e.key === 'Escape') {
       if ($('mark-dialog').open) { $('mark-dialog').close(); return; }
       if ($('edit-dialog').open) { $('edit-dialog').close(); return; }
@@ -602,7 +684,7 @@
   new ResizeObserver(() => transform()).observe(viewport);
   const canvasDraft=material?.getDraft('canvas',data.runtime.snapshot_hash);
   if(canvasDraft){
-    Object.assign(pending,{...canvasDraft,nodes:new Map((canvasDraft.nodes??[]).map(n=>[n.kind+':'+n.id,n]))});
+    Object.assign(pending,{...canvasDraft,marker_drafts:canvasDraft.marker_drafts??{},nodes:new Map((canvasDraft.nodes??[]).map(n=>[n.kind+':'+n.id,n]))});
     for(const n of pending.nodes.values()){const target=n.kind==='chapter'?data.chapters.find(c=>c.id===n.id):pageById.get(n.id);if(target){target.title=n.title;target.summary=n.summary;}}
     if(pending.section_order)data.chapters.sort((a,b)=>pending.section_order.indexOf(a.id)-pending.section_order.indexOf(b.id));
     for(const c of data.chapters){const order=pending.page_orders?.[c.id];if(order)c.pages.sort((a,b)=>order.indexOf(a.id)-order.indexOf(b.id));}

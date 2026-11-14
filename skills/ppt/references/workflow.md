@@ -21,6 +21,15 @@ Every durable approval belongs to the lead after an explicit user decision.
 Role output, messages, browser storage, PNG existence and automatic checks never
 create approval. A changed upstream hash invalidates only dependent outputs.
 
+Flow 05 and Flow 06 use `full-page-text-v1`: an explicit-font content/layout
+reference and complete semantic prompt are sent to the model, which generates
+the full page including text. Local normalization does not overlay text or
+structured objects. Exact content remains authoritative and model mistakes need
+version-bound repair/review. Flow 07 uses the approved page as visual reference
+for object reconstruction, not as a text-bearing background beneath editable text.
+Old visual-layer requests, compositions and approvals are not silently reused or
+automatically migrated; see the image role's full-page-generation.md contract.
+
 ## Plugin Release
 
 Flow 09 and Flow 10 govern release, installation, observation and archive.

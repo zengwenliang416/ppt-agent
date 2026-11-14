@@ -6,6 +6,8 @@ import { validateMaterialFreeze } from '../../ppt-content/scripts/material-pack.
 import { validateNarrative, validateNarrativeLock, validatePageSpecLock, validatePageSpecs, validatePageGeneration, readNarrativeDraft,
   proposeNarrativeOperation, proposePageOperation } from '../../ppt-content/scripts/narrative.mjs';
 import { revisionFiles, revisionStateFile, laterWorkflowLocks, readRevisionState, readRevisionSnapshot, planPageReuse } from '../../ppt-content/scripts/narrative-revision-files.mjs';
+import { assertNoCanvasRejections } from '../../_shared/scripts/workbench-feedback.mjs';
+import { isSourceDisplayRevision, previewSourceDisplayDownstream, isolateSourceDisplayDownstream } from './source-display-revision.mjs';
 
 async function assertNoLaterLocks(root) {
   for (const file of laterWorkflowLocks) assert(!(await optionalJson(root, file)), 'downstream-revision-not-supported');
@@ -16,7 +18,8 @@ async function buildRevision(workspace, runId, request) {
   assert(record(request) && request.schema_version === 1 && ['narrative', 'page'].includes(request.kind) &&
     Object.keys(request).every(k => ['schema_version', 'kind', 'operation'].includes(k)), 'invalid-revision-request');
   const { ctx, plan, lock } = await validateNarrativeLock(workspace, runId);
-  await assertNoLaterLocks(ctx.root);
+  const sourceDisplayRevision = isSourceDisplayRevision(request);
+  if (!sourceDisplayRevision) await assertNoLaterLocks(ctx.root);
   const source = await readRevisionSnapshot(ctx.root);
   const pages = source['page-specs.json'];
   if (source['reuse-source.json']) {
@@ -60,6 +63,11 @@ async function buildRevision(workspace, runId, request) {
       reusable_page_ids: pages.pages.filter(p => p.page_id !== changed.page_id).map(p => p.page_id),
       review_required_page_ids: [changed.page_id], new_page_ids: [], removed_page_ids: [] };
   }
+  if (sourceDisplayRevision) {
+    const downstream = await previewSourceDisplayDownstream(ctx.root);
+    impact.invalidated_locks.push('layout-smoke', 'layout', 'final-calibration', 'final-images', 'editable-ppt', 'delivery', 'workbench-execution');
+    impact.downstream = downstream;
+  }
   const review = { schema_version: 1, run_id: runId, kind: request.kind, upstream: ctx.upstream,
     request_hash: hash(request), source_hash: hash(source), target_hash: hash(target), impact,
     plan_diagnostics: validateNarrative(target['narrative-plan.json'], ctx) };
@@ -75,7 +83,8 @@ async function finishRevision(workspace, runId, root, current) {
   const { state, revision } = current;
   assert(revision.review.run_id === runId, 'revision-run-mismatch');
   if (state.status === 'complete') return { status: 'revision_complete', revision_hash: state.revision_hash, already_complete: true };
-  await assertNoLaterLocks(root);
+  const sourceDisplayRevision = isSourceDisplayRevision(revision.request);
+  if (!sourceDisplayRevision) await assertNoLaterLocks(root);
   const material = await validateMaterialFreeze(workspace, runId);
   assert(material.material_freeze_hash === revision.review.upstream.material_freeze_hash, 'revision-upstream-changed');
   const candidates = await readJson(root, 'narrative/narrative-candidates.json');
@@ -83,6 +92,7 @@ async function finishRevision(workspace, runId, root, current) {
   const files = await readRevisionSnapshot(root);
   // Check all paths before writing any: recovery only completes our source-to-target transaction.
   for (const name of revisionFiles) assert([hash(revision.source[name]), hash(revision.target[name])].includes(hash(files[name])), 'revision-recovery-conflict');
+  if (sourceDisplayRevision) await isolateSourceDisplayDownstream(root, state.revision_hash, revision.review.impact.downstream);
   const beforePlan = revision.source['narrative-plan.json'];
   if (revision.request.kind === 'narrative') {
     const plan = revision.target['narrative-plan.json'], operation = revision.request.operation;
@@ -101,11 +111,17 @@ async function finishRevision(workspace, runId, root, current) {
     page_specs_hash: revision.target['page-specs.json'] ? hash(revision.target['page-specs.json']) : null };
 }
 
-export async function applyNarrativeRevision(workspace, runId, request, decision) {
+export async function applyNarrativeRevision(workspace, runId, request, decision, options = {}) {
   rejectCredentials(decision);
   assert(validDecision(decision, 'narrative-revision'), 'explicit-revision-decision-required');
   const root = await runDirectory(workspace, runId);
   return withWriter(root, async () => {
+    await assertNoCanvasRejections(root);
+    if (options.review_file_hash) {
+      assert(hash(await optionalJson(root, 'narrative/revision-review.json')) === options.review_file_hash, 'stale-revision-preview');
+      const {workbenchSnapshot}=await import('./workbench-model.mjs');
+      assert((await workbenchSnapshot(workspace,runId)).snapshot_hash===options.snapshot_hash,'stale-workbench-operation');
+    }
     const proposal = await buildRevision(workspace, runId, request);
     assert(decision.review_hash === proposal.review_hash, 'stale-revision-decision');
     const previous = await readRevisionState(root);
@@ -175,6 +191,12 @@ export async function restorePageSpecs(workspace, runId, input) {
 const esc = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export async function writeRevisionReview(workspace, runId, proposal) {
   const root = await runDirectory(workspace, runId);
+  return withWriter(root, async () => {
+    const current = await buildRevision(workspace, runId, proposal.request);
+    assert(hash(current) === hash(proposal), 'stale-revision-preview');
+    const prior = await optionalJson(root, 'narrative/revision-review.json');
+    if (prior) await writeJson(root, 'narrative/revision-proposals/' + hash(prior) + '.json', prior);
+    await writeJson(root, 'narrative/revision-proposals/' + hash(proposal) + '.json', proposal);
   await writeJson(root, 'narrative/revision-review.json', proposal);
   const html = '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<title>叙事修订影响评审</title><style>body{margin:0;padding:5vw;background:#f6f1e8;color:#24323c;font:17px/1.7 Georgia,"Songti SC",serif}main{max-width:1000px;margin:auto}h1{border-bottom:3px solid #c35c43}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#fffaf2;padding:20px}details{margin:24px 0}</style>' +
@@ -185,6 +207,7 @@ export async function writeRevisionReview(workspace, runId, proposal) {
     '<h2>决定绑定指纹</h2><pre>' + esc(proposal.review_hash) + '</pre></main></html>';
   await writeText(root, 'narrative/revision-review.html', html);
   return { html: path.join(root, 'narrative/revision-review.html'), review_hash: proposal.review_hash, impact: proposal.review.impact };
+  });
 }
 
 async function main([mode, workspace, runId, inputFile]) {

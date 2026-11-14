@@ -24,6 +24,10 @@
   }[code] || '未保存：' + code);
   let busy = false;
   async function call(action) {
+    if (window.pptWorkbenchMaterial) {
+      const result = await window.pptWorkbenchMaterial.submit(action);
+      return result.result ?? result;
+    }
     const response = await fetch('/operation', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(action) });
     const result = await response.json();
     if (!response.ok) throw Error(friendly(result.error));
@@ -55,6 +59,11 @@
   window.pptWorkbenchLive = { send, message: text => { statusText.textContent = text; },
     async marks(marks) {
       if(window.pptWorkbenchMaterial?.disconnected)return window.pptWorkbenchMaterial.marks(marks);
+      if (window.pptWorkbenchMaterial) {
+        const result = await send({ type: 'feedback-marks', input: { review_hash: runtime.snapshot_hash, marks: [...marks] } });
+        if (result) marks.splice(0);
+        return result;
+      }
       let current = runtime.snapshot_hash;
       try { for (const mark of [...marks]) {
         if (!await send({ type: 'feedback', input: { kind: 'mark', review_hash: current, ...mark } }, false)) return false;
@@ -82,7 +91,20 @@
       const stage=document.createElement('span');stage.textContent=stageNames[item.stage]??(item.kind==='style'?'风格选择':'页面意见');const tag=document.createElement('small');tag.textContent='待处理';meta.append(stage,tag);
       const note=document.createElement('p');note.textContent=item.note;row.append(meta,note);
       if(item.kind==='review'){const inspect=document.createElement('button');inspect.className='feedback-open';inspect.textContent=item.stage==='research'?'修改制作需求':'处理这条意见';inspect.onclick=()=>{panel.close();window.pptWorkbenchReview.handleFeedback(item);};row.append(inspect);}
-      else {const evidence=document.createElement('input');evidence.placeholder='查看新版本后的核对依据';evidence.setAttribute('aria-label','核对依据');evidence.maxLength=1000;const resolve=document.createElement('button');resolve.textContent='确认已解决';resolve.onclick=()=>void send({type:'resolve',input:{id:item.id,review_hash:feedbackHash,decision:'resolve',evidence:evidence.value}});row.append(evidence,resolve);}
+      else {
+        const evidence=document.createElement('input');evidence.placeholder='查看新版本后的核对依据（必填）';evidence.setAttribute('aria-label','核对依据');evidence.required=true;evidence.maxLength=1000;
+        evidence.oninput=()=>evidence.setCustomValidity('');
+        const resolve=document.createElement('button');resolve.textContent='确认已解决';
+        resolve.onclick=()=>{
+          if(!evidence.value.trim()){
+            const message='请填写查看新版本后的核对依据，再确认已解决。此次操作尚未提交。';
+            evidence.setCustomValidity(message);evidence.reportValidity();evidence.focus();statusText.textContent=message;return;
+          }
+          evidence.setCustomValidity('');
+          void send({type:'resolve',input:{id:item.id,review_hash:feedbackHash,decision:'resolve',evidence:evidence.value}});
+        };
+        row.append(evidence,resolve);
+      }
       list.append(row);
     }
   }

@@ -46,9 +46,20 @@ export function packageContent(request, source) {
   if (request.images_4k) {
     images = source.pages.map((p, i) => {
       assert(p.image_4k && p.image_provenance, 'delivery-4k-image-required');
+      const provenance = p.image_provenance;
+      assert(provenance.quality === 'PPTX_RENDERED_4K' &&
+        provenance.lineage === 'approved-editable-pptx-to-office-pdf-to-poppler-png' &&
+        provenance.pptx_sha256 === digest(source.pptx) && provenance.pdf_sha256 === digest(source.pdf) &&
+        provenance.output_sha256 === digest(p.image_4k) &&
+        provenance.dimensions?.width === 3840 && provenance.dimensions?.height === 2160 &&
+        provenance.page_index === i + 1, 'delivery-editable-4k-lineage-required');
+      assert(p.image_4k.length >= 24 && p.image_4k.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10])) &&
+        p.image_4k.toString('ascii',12,16) === 'IHDR' && p.image_4k.readUInt32BE(16) === 3840 &&
+        p.image_4k.readUInt32BE(20) === 2160, 'delivery-4k-dimensions-mismatch');
       const file = '4k-images/' + p.page_id + '.png';
       files.set(file, p.image_4k);
-      return { ...p.image_provenance, page_id: p.page_id, page_index: i + 1, file, input_hash: digest(p.image_4k), output_hash: digest(p.image_4k) };
+      return { ...provenance, page_id: p.page_id, page_index: i + 1, file,
+        input_hash: provenance.pptx_sha256, pdf_hash: provenance.pdf_sha256, output_hash: digest(p.image_4k) };
     });
     files.set('4k-images-manifest.json', json({ schema_version: 1, images }));
     links.push({ path: '4k-images-manifest.json', label: '4K 图片清单' });
@@ -65,11 +76,12 @@ export function packageContent(request, source) {
     canonical_pptx_sha256: digest(source.pptx), page_count: pages.length, issues: [],
     checks: { upstream_verified: true, editable_pptx_exact_copy: true, real_editable_previews: true,
       notes_mapping: true, local_assets_only: true, requested_formats: true },
-    warnings: ['LibreOffice rendering is not Microsoft PowerPoint acceptance.'],
+    warnings: ['LibreOffice rendering is not Microsoft PowerPoint acceptance.',
+      ...(request.images_4k ? ['4K describes the exact PPTX/PDF raster size; photo and visual-layer source resolutions remain listed separately.'] : [])],
     pdf: request.pdf ? source.pdf_provenance : null, images_4k: request.images_4k, source_archive: false };
   publicText(validation); if (images) publicText(images);
   files.set('validation.json', json(validation));
-  files.set('validation.html', Buffer.from('<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>交付验证说明</title><link rel="stylesheet" href="preview.css"><main><section><h1>交付包技术验证通过</h1><p>这不是用户最终验收记录。实际接受状态由 delivery-lock 校验决定。</p><p>可编辑 PPTX 为批准文件的逐字节副本；预览来自该文件的真实 LibreOffice 渲染。未做 Microsoft PowerPoint 实机验证。</p><p>页数：' + pages.length + '</p><p>PDF：' + (request.pdf ? '已包含' : '未请求') + '；4K 图片：' + (request.images_4k ? '已包含，原生/放大标记见清单' : '未请求') + '</p><a href="index.html">返回预览</a></section></main></html>'));
+  files.set('validation.html', Buffer.from('<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>交付验证说明</title><link rel="stylesheet" href="preview.css"><main><section><h1>交付包技术验证通过</h1><p>这不是用户最终验收记录。实际接受状态由 delivery-lock 校验决定。</p><p>可编辑 PPTX 为批准文件的逐字节副本；预览来自该文件的真实 LibreOffice 渲染。未做 Microsoft PowerPoint 实机验证。</p><p>页数：' + pages.length + '</p><p>PDF：' + (request.pdf ? '已包含' : '未请求') + '；4K 图片：' + (request.images_4k ? '已包含，从批准 PPTX 导出的 PDF 直接渲染为 3840×2160；照片原始分辨率与放大血缘见清单' : '未请求') + '</p><a href="index.html">返回预览</a></section></main></html>'));
   assert([...files.values()].reduce((n, b) => n + b.length, 0) <= 512 * 1024 * 1024, 'delivery-package-too-large');
   return { files, pages, validation };
 }

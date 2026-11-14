@@ -73,8 +73,12 @@ export async function submitFeedback(workspace, runId, input) {
   });
 }
 
-export async function resolveFeedback(workspace, runId, input, options = {}) {
+export function validateFeedbackResolutionInput(input) {
   assert(keys(input, ['id', 'review_hash', 'decision', 'evidence']) && sha(input.id) && input.decision === 'resolve' && text(input.evidence), 'explicit-feedback-resolution-required');
+}
+
+export async function resolveFeedback(workspace, runId, input, options = {}) {
+  validateFeedbackResolutionInput(input);
   const root = await runDirectory(workspace, runId);
   return withWriter(root, async () => {
     const current = await workbenchSnapshot(workspace, runId);
@@ -121,6 +125,7 @@ export async function workbenchAction(workspace, runId, action, options = {}) {
       return {status:'feedback-recorded',ids:requests.map(i=>i.id),approvals_written:0,provider_requests:0};
     });
   }
+  if(action.type==='edit-source-display')return (await import('./canvas-page-design.mjs')).editSourceDisplay(workspace,runId,action.input);
   if(action.type==='edit-page-design')return (await import('./canvas-page-design.mjs')).editPageDesign(workspace,runId,action.input);
   if(['approve-review','review-opinion','resolve-opinion'].includes(action.type)) {
     const review=await import('./canvas-review.mjs');

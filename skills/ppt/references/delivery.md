@@ -41,7 +41,10 @@ PDF、4K 默认不包含。完整工程档案尚不支持，`source_archive: tru
 - `output/` 包含原样复制的批准 PPTX、`index.html`、本地 CSS/JS、真实可编辑稿
   `previews/*.png`、`speaker-notes.md`、`validation.json/html` 和 `delivery-manifest.json`。
 - 请求 PDF 时复制 Flow 07 从准确 PPTX 导出的已验证 PDF，记录转换器/版本/哈希。
-  请求 4K 时复制 Flow 06 选中页及质量血缘，不重新采样；视觉层放大时标为 UPSCALED_4K。
+  请求 4K 时复制 Flow 07 从同一批准 PPTX 导出的 PDF 直接渲染的 3840×2160 PNG，
+  不使用 Flow 06 原图或放大 1920 预览。清单绑定准确 PPTX、PDF、PNG 哈希及页号，
+  标为 `PPTX_RENDERED_4K`；照片及视觉层分别保留源尺寸、嵌入尺寸、显示尺寸和放大血缘。
+  4K 指导出像素，不代表每张嵌入照片原生 4K；原尺寸未证实时明确标为未知。
 - `delivery/requests/` 为不可变请求记录，`delivery/delivery-request.json` 为当前请求。
   `delivery/publication.json`、`delivery/attempts/` 保存发布事务；`delivery/failures/`
   仅保存安全错误码，不保存凭据或内部异常堆栈。

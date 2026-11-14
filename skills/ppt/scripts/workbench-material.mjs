@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import { assert, record, hash, readBytes, readJson, optionalJson, writeJson, runDirectory, rejectCredentials, failureCode } from '../../_shared/scripts/run-files.mjs';
 import { canvasReview, canvasStages, canvasSubstages } from './canvas-review.mjs';
 import { workbenchSnapshot } from './workbench-model.mjs';
+import { validateFeedbackResolutionInput } from './workbench-actions.mjs';
 
 export const materialIdentity = root => hash({ kind: 'ppt-material', root });
 
@@ -18,12 +19,15 @@ export async function materialReviews(workspace, runId, model, options = {}) {
 
 export function validateMaterialState(state, root, runId) {
   assert(record(state) && state.schema_version === 1 && state.run_id === runId && state.material_id === materialIdentity(root), 'wrong-workbench-material');
-  assert(Object.keys(state).every(k => ['schema_version','run_id','material_id','updated_at','drafts','submission','submissions','submission_history'].includes(k)), 'invalid-material-state');
+  assert(Object.keys(state).every(k => ['schema_version','run_id','material_id','updated_at','drafts','draft_conflicts','submission','submissions','submission_history'].includes(k)), 'invalid-material-state');
   assert(Number.isFinite(Date.parse(state.updated_at)) && record(state.drafts) && Object.keys(state.drafts).length <= 500, 'invalid-material-drafts');
   assert(Buffer.byteLength(JSON.stringify(state)) <= 1024 * 1024, 'material-state-too-large');
   for (const [key, draft] of Object.entries(state.drafts)) {
     assert(/^[a-z][a-z0-9:-]{0,100}\/[a-f0-9]{64}$/.test(key) && record(draft), 'invalid-material-draft');
   }
+  if (state.draft_conflicts !== undefined) assert(Array.isArray(state.draft_conflicts) && state.draft_conflicts.length <= 500 && state.draft_conflicts.every(c =>
+    record(c) && Object.keys(c).every(k => ['key','local','remote','recorded_at'].includes(k)) &&
+    /^[a-z][a-z0-9:-]{0,100}\/[a-f0-9]{64}$/.test(c.key) && record(c.local) && record(c.remote) && Number.isFinite(Date.parse(c.recorded_at))), 'invalid-material-draft-conflict');
   const validateSubmission = (s, historical = false) => {
     const allowed = historical ? ['id','operation','status','error','recorded_at'] : ['id','operation'];
     assert(record(s) && /^[a-f0-9-]{36}$/.test(s.id) && record(s.operation) && Object.keys(s).every(k => allowed.includes(k)), 'invalid-material-submission');
@@ -90,6 +94,23 @@ export async function captureMaterial(workspace, runId, file) {
   } finally { await fs.rmdir(marker); }
 }
 
+// Draft autosave replaces one bounded state file. It never dispatches a
+// submission, creates an approval or duplicates the HTML/media package.
+export async function saveMaterialDraft(workspace, runId, state, baseStateHash) {
+  const root = await runDirectory(workspace, runId);
+  validateMaterialState(state, root, runId);
+  const marker = path.join(root, '.material-state-lock');
+  await fs.mkdir(marker, { mode: 0o700 }).catch(e => { if (e.code === 'EEXIST') throw Error('material-writer-active'); throw e; });
+  try {
+    const saved = await optionalJson(root, 'workbench/material-state.json');
+    assert(baseStateHash === hash(saved), 'material-draft-conflict');
+    if (saved) validateMaterialState(saved, root, runId);
+    const merged = validateMaterialState(await mergeMaterialStates(root, saved, state), root, runId);
+    await writeJson(root, 'workbench/material-state.json', merged);
+    return { state: merged, state_hash: hash(merged), approvals_written: 0, provider_requests: 0 };
+  } finally { await fs.rmdir(marker); }
+}
+
 const validDecision = (d, scope) => record(d) && d.scope === scope && d.decision === 'approve' && d.approved_by === 'user' &&
   Number.isFinite(Date.parse(d.approved_at)) && typeof d.user_message_ref === 'string' && d.user_message_ref.trim().length > 0;
 
@@ -133,10 +154,15 @@ export async function materialOperationPreflight(workspace, runId, operation, op
   assert(record(operation) && operation.schema_version === 1 && operation.run_id === runId && operation.actor === 'user' &&
     /^[a-f0-9]{64}$/.test(operation.base_snapshot_hash) && typeof operation.type === 'string' && record(operation.input) &&
     Number.isFinite(Date.parse(operation.submitted_at)), 'invalid-workbench-operation');
+  // Reject malformed input before recording dispatch; this does not settle any
+  // previous unknown outcome or replace the fresh business checks in the action.
+  if (operation.type === 'resolve') validateFeedbackResolutionInput(operation.input);
   const current = await workbenchSnapshot(workspace, runId);
   const scoped = ['approve-review','review-opinion','resolve-opinion','edit-review'].includes(operation.type) &&
     typeof operation.input.stage === 'string' && /^[a-f0-9]{64}$/.test(operation.input.content_hash);
   const changed = current.snapshot_hash !== operation.base_snapshot_hash;
+  const revision = operation.type === 'approve-review' && operation.input.stage === 'narrative-revision';
+  if(revision)assert(!changed,'stale-workbench-operation');
   if (changed) assert(scoped, 'stale-workbench-operation');
   let review;
   if (scoped) {
@@ -154,6 +180,7 @@ export async function materialOperationPreflight(workspace, runId, operation, op
       review.checks.every(c => input.checks[c.id] === true), 'canvas-observations-required');
     assert(Array.isArray(input.accepted) && hash([...input.accepted].sort()) === hash(review.accept.map(a => a.id).sort()), 'canvas-limitations-not-accepted');
     if (review.choices.length) assert(review.choices.some(c => c.id === input.choice), 'canvas-selection-required');
+    if(revision)assert(input.choice===review.revision?.review_hash,'stale-revision-decision');
   }
   return { scoped_revalidation: changed, current_snapshot_hash: current.snapshot_hash, ...(changed ? { content_hash: review.content_hash } : {}) };
 }
@@ -169,6 +196,14 @@ async function applySubmission(workspace, runId, root, submission, options) {
     if (['stale','conflict'].includes(previous.status)) throw Error(previous.error ?? 'material-submission-changed');
     throw Error('material-submission-outcome-unknown');
   }
+  // Changing an ID/timestamp must not replay an uncertain operation. Revision
+  // proposals retain their stronger proposal-wide guard across snapshot changes.
+  const receipts=await materialReceiptProjection(root,null);
+  assert(!Object.values(receipts).some(r=>['applying','outcome-unknown'].includes(r.status)&&
+    r.operation?.type===operation.type && (hash(r.operation.input)===hash(operation.input) ||
+      operation.type==='approve-review'&&operation.input?.stage==='narrative-revision'&&
+      r.operation.input?.stage==='narrative-revision'&&r.operation.input.choice===operation.input.choice)),
+    'material-submission-outcome-unknown');
   const satisfied = await existingDecision(root, operation);
   if (satisfied) {
     await writeJson(root, receiptFile, { ...base, status: 'already-satisfied', result: satisfied });
@@ -209,6 +244,15 @@ async function applyInWriter(workspace, runId, file, options = {}) {
         const evidence = { status: 'conflict', error: 'material-submission-changed', submissions: [submission, ...conflicts], recorded_at: now() };
         await writeJson(root, 'workbench/material-conflicts/' + submission.id + '/' + hash(evidence.submissions) + '.json', evidence);
         throw Error('material-submission-changed');
+      }
+      const uncertain=(state.submission_history??[]).some(s=>s.status==='outcome-unknown'&&
+        (submissionKey(s)===submissionKey(submission)||submission.operation.type==='approve-review'&&
+          submission.operation.input?.stage==='narrative-revision'&&s.operation.type==='approve-review'&&
+          s.operation.input?.stage==='narrative-revision'&&s.operation.input.choice===submission.operation.input.choice));
+      if(uncertain){
+        const receipt=await optionalJson(root,'workbench/material-receipts/'+submission.id+'.json');
+        assert(receipt&&receipt.operation_hash===hash(submission.operation)&&hash(receipt.operation)===receipt.operation_hash&&
+          (['applied','already-satisfied'].includes(receipt.status)||receipt.dispatched===false),'material-submission-outcome-unknown');
       }
       results.push({ id: submission.id, ...await applySubmission(workspace, runId, root, submission, options) });
     } catch (error) {
@@ -256,4 +300,21 @@ export async function applyMaterial(workspace, runId, file, options = {}) {
   await fs.mkdir(marker, { mode: 0o700 }).catch(e => { if(e.code === 'EEXIST') throw Error('material-writer-active'); throw e; });
   try { return await applyInWriter(workspace, runId, file, options); }
   finally { await fs.rmdir(marker); }
+}
+
+// Service submissions use the same durable identity, history, preflight,
+// receipts and unknown-outcome policy as captured offline materials.
+export async function applyMaterialSubmission(workspace, runId, submission, options = {}) {
+  const root=await runDirectory(workspace,runId);
+  const state=validateMaterialState({schema_version:1,run_id:runId,material_id:materialIdentity(root),updated_at:now(),drafts:{},submission},root,runId);
+  const file='workbench/live-submissions/'+submission.id+'/'+hash(submission.operation)+'.json';
+  await writeJson(root,file,state);
+  try{
+    const result=await applyMaterial(workspace,runId,path.join(root,file),options);
+    return {...result,receipt:await readJson(root,'workbench/material-receipts/'+submission.id+'.json')};
+  }catch(error){
+    const receipt=await optionalJson(root,'workbench/material-receipts/'+submission.id+'.json');
+    if(receipt?.operation_hash===hash(submission.operation)&&hash(receipt.operation)===receipt.operation_hash)error.material_receipt=receipt;
+    throw error;
+  }
 }

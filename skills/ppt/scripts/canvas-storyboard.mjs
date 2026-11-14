@@ -1,4 +1,5 @@
-import { structuredScene } from '../../_shared/scripts/structured-scene.mjs';
+import { displayedDesign, sourceDisplay } from '../../_shared/scripts/source-display.mjs';
+import { storyboardScene } from '../../_shared/scripts/storyboard-scene.mjs';
 import { validateLayoutSystem } from '../../ppt-imagegen/scripts/layout-tokens.mjs';
 import { validateVisualPlan, visualPlanPrompt } from '../../_shared/scripts/page-visual-plan.mjs';
 import { hash } from '../../_shared/scripts/run-files.mjs';
@@ -21,8 +22,8 @@ export function canvasStoryboard(plan, specs, direction) {
         summary: page.summary ?? '', transition: spec?.speaker.transition ?? '',
         next_title: plan.pages[index + 1]?.conclusion ?? '演示结束' };
       const design=spec?.visual_plan??page.visual_plan;
-      if(design){validateVisualPlan(design,page.conclusion);return {...detail,kind:'page-generation-plan',label:'低画质生成方案 · 待生成效果图',design,design_hash:hash(design),structured_scene:structuredScene(design.structured_objects,system),copy:design.copy,prompt:visualPlanPrompt(design,system,direction),
-        regions:design.regions.map(region=>({...region,text:region.role==='visual'?region.description:region.content_refs.map(ref=>design.copy[ref]).join('\n')}))};}
+      if(design){validateVisualPlan(design,page.conclusion);const displayed=displayedDesign(design);return {...detail,kind:'page-generation-plan',label:'低画质生成方案 · 待生成效果图（结构草图，未正式渲染）',design,design_hash:hash(design),source_display:sourceDisplay(design),displayed_design:displayed,structured_scene:storyboardScene(displayed.structured_objects,system),copy:displayed.copy,prompt:visualPlanPrompt(design,system,direction),
+        regions:displayed.regions.map(region=>({...region,text:region.role==='visual'?region.description:region.content_refs.map(ref=>displayed.copy[ref]).join('\n')}))};}
       return { ...detail, kind: 'narrative-storyboard', label: '叙事构想示意 · 区域位置尚未定稿',
         regions: [],pending_design:true };
     }) };

@@ -14,6 +14,10 @@ contract, including its current before_hash, actor=user, timestamp and reason.
 - kind=narrative requires a valid narrative lock and supports the eight structure
   operations in the content Skill's narrative contract. It invalidates both Flow
   04 locks and removes the active page-spec document from use.
+- A `set-page-designs` narrative operation can submit one complete set of
+  page-specific visual plans for one impact review. It cannot change page
+  identities, conclusions, order or upstream inputs. Its confirmation reopens
+  the narrative and page-spec approvals; neither is automatically approved.
 - kind=page requires a valid whole-deck page-spec lock. It uses edit-copy,
   edit-speaker, set-layout or set-review-status, keeps the narrative lock, and
   invalidates only the whole-deck page-spec lock. The changed page becomes
@@ -22,8 +26,21 @@ contract, including its current before_hash, actor=user, timestamp and reason.
 Run `preview WORKSPACE RUN_ID INPUT_JSON`. This writes revision-review.json and
 revision-review.html with the exact proposed after-state, reason, invalidated
 locks, changed/reusable/review-required/new/removed page IDs and review_hash.
-It does not mutate the active plan, page specs or approvals. Show the HTML and
-the impact before recording the user's decision.
+It does not mutate the active plan, page specs or approvals. Build the same
+`workbench/index.html` and open the narrative/pages node's controlled-revision
+view. It shows the exact current/candidate differences, complete page designs
+and data bindings, changed/reusable pages, retained items, invalidated locks and
+`review_hash`. The separate preview HTML is internal evidence only, not another
+user review entry. Superseded proposals are retained under revision-proposals/.
+
+Saving a design edit on an approved narrative/page in the workbench prepares
+the same official proposal; it does not overwrite the approved page. The user
+must explicitly submit the revision confirmation in this workbench view.
+Draft checkboxes are not approval. Offline capture-material/apply-material and
+the service's durable material-operation endpoint share identity, snapshot,
+proposal-hash validation and receipts. Old snapshots, replaced proposals,
+cross-Run input and conflicting identities are refused. An uncertain dispatch
+cannot be retried under a new submission ID; reconcile its original transaction.
 
 Then add decision to the input and run `apply WORKSPACE RUN_ID INPUT_JSON`:
 
@@ -97,8 +114,9 @@ canonical files cannot revive the superseded approval generation.
 
 This path does not amend purpose/audience, requirements budgets, material
 permissions or style. Route those changes to their own upstream workflow.
-It does not expose new locked-revision controls in the fishbone: the lead uses
-this CLI and the existing review surface for reapproval.
+The workbench exposes locked design edits and official CLI proposals through
+one controlled-revision subview. Confirmation authorizes only the displayed
+mutation and invalidation. Normal narrative/page reapproval remains separate.
 
 Runs with layout, final-image, editable-PPT or delivery locks are blocked with
 downstream-revision-not-supported until those consumers implement targeted

@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { assert, hash, runDirectory, optionalJson, failureCode } from '../../_shared/scripts/run-files.mjs';
+import { assert, hash, runDirectory, readJson, optionalJson, failureCode } from '../../_shared/scripts/run-files.mjs';
 import { validateIntake } from './intake.mjs';
 import { validateResearchLocks, researchContext, researchReadiness } from '../../ppt-research/scripts/research.mjs';
 import { validateMaterialFreeze } from '../../ppt-content/scripts/material-pack.mjs';
@@ -8,14 +8,18 @@ import { validateNarrativeLock, validatePageSpecLock, validatePageSpecs, validat
 import { laterWorkflowLocks, readRevisionState } from '../../ppt-content/scripts/narrative-revision-files.mjs';
 import { validateStyleLock } from '../../ppt-imagegen/scripts/style-lock.mjs';
 import { readWorkbenchFeedback } from '../../_shared/scripts/workbench-feedback.mjs';
+import { validateLayoutPreparation } from '../../ppt-imagegen/scripts/layout-preview.mjs';
+import { withRuntime, runtimeNodeModules } from '../../_shared/scripts/runtime-context.mjs';
 
-export async function inspectCheckpoint(workspace, runId) {
-  const state=await inspectCheckpointState(workspace,runId);
+export async function inspectCheckpoint(workspace, runId, options = {}) {
+  const runtimeOptions = { ...options, font_file: options.font_file ?? process.env.PPT_AGENT_FONT_FILE,
+    node_modules: options.node_modules ?? runtimeNodeModules() };
+  const state=await withRuntime(runtimeOptions,()=>inspectCheckpointState(workspace,runId,runtimeOptions));
   const root=await runDirectory(workspace,runId),authorizations=await optionalJson(root,'workbench/execution-authorizations.json');
   return authorizations?{...state,execution_authorizations:authorizations.items}:state;
 }
 
-async function inspectCheckpointState(workspace, runId) {
+async function inspectCheckpointState(workspace, runId, options) {
   const intake = await validateIntake(workspace, runId);
   if (intake.blockers.length) return { valid: false, stage: 'intake', next_step: intake.next_step, blockers: intake.blockers };
   const root = await runDirectory(workspace, runId);
@@ -28,11 +32,27 @@ async function inspectCheckpointState(workspace, runId) {
     if (revision?.state.status === 'pending') return { valid: false, stage: 'narrative-revision',
       next_step: 'recover-narrative-revision', blockers: ['narrative-revision-recovery-required'] };
   } catch (error) { return { valid: false, stage: 'narrative-revision', next_step: 'repair-narrative-revision-record', blockers: [failureCode(error)] }; }
+  // A historical layout remains readable, but its generated pixels and approvals
+  // cannot silently become evidence for the full-page text generation contract.
+  const layoutState=await optionalJson(root,'imagegen/layout/layout-workflow-state.json');
+  if(layoutState){
+    try{
+      assert(/^[a-f0-9]{64}$/.test(layoutState.plan_hash),'invalid-layout-state');
+      const manifest=await readJson(root,'imagegen/layout/preparation/'+layoutState.plan_hash+'/manifest.json');
+      assert(hash(manifest)===layoutState.manifest_hash&&hash(manifest.plan)===layoutState.plan_hash,'layout-manifest-changed');
+      if(manifest.plan.pipeline_contract!=='full-page-text-v1')return {
+        valid:false,stage:'generation-contract',next_step:'prepare-full-page-continuation',
+        blockers:['full-page-contract-mismatch-replan-required'],required_pipeline_contract:'full-page-text-v1',
+        historical_preparation_hash:layoutState.plan_hash,artifacts_valid:null,downstream_validated:false,
+        approvals_written:0,provider_requests:0,automatic_migration:false,
+        continuation:'先采集原画布草稿；保留既有资料与批准历史，按整页含文字合同准备新的参考图和准确请求，再取得该请求的执行授权。不得复用旧请求授权或删除旧锁。'};
+    }catch(error){return {valid:false,stage:'generation-contract',next_step:'inspect-layout-history',blockers:[failureCode(error)],approvals_written:0};}
+  }
   for (const file of ['material-freeze.json', 'narrative-lock.json', 'page-spec-lock.json', ...laterWorkflowLocks.filter(f => !['imagegen/layout/layout-lock.json', 'imagegen/final/final-image-lock.json', 'editable-ppt/editable-ppt-lock.json', 'delivery/delivery-lock.json'].includes(f))]) {
     if (await optionalJson(root, file)) return { valid: false, stage: 'later-flow', next_step: 'validate-later-flow', blockers: ['downstream-validator-not-implemented:' + file] };
   }
   if (await optionalJson(root, 'style-lock.json')) {
-    try { await validateStyleLock(workspace, runId, { node_modules: process.env.PPT_AGENT_NODE_MODULES }); }
+    try { await validateStyleLock(workspace, runId, options); }
     catch (error) { return { valid: false, stage: 'style', next_step: 'validate-style-lock', blockers: [failureCode(error)] }; }
   }
   if ((await optionalJson(root, 'delivery/publication.json'))?.status === 'pending') return { valid: false, stage: 'delivery-recovery',
@@ -63,8 +83,22 @@ async function inspectCheckpointState(workspace, runId) {
         next_step: 'review-layout-calibration', blockers: ['current-calibration-review-required'], downstream_validated: false };
       if (await optionalJson(root, 'imagegen/layout/composition-state.json')) return { valid: false, stage: 'layout-composition',
         next_step: 'validate-layout-compositions', blockers: ['renderer-font-and-visual-revalidation-required'], downstream_validated: false };
-      if (await optionalJson(root, 'imagegen/layout/layout-workflow-state.json')) return { valid: false, stage: 'layout-preparation',
-        next_step: 'validate-layout-preparation', blockers: ['renderer-and-font-revalidation-required'], downstream_validated: false };
+      if (await optionalJson(root, 'imagegen/layout/layout-workflow-state.json')) {
+        if (!options.font_file) return { valid: false, stage: 'layout-preparation',
+          next_step: 'validate-layout-preparation', blockers: ['explicit-font-file-required'],
+          artifacts_valid: null, layout_approvable: false, layout_approved: false, downstream_validated: false };
+        try {
+          const preparation = await validateLayoutPreparation(workspace, runId, options);
+          return { ...preparation, artifacts_valid: true, layout_approvable: false,
+            runtime_validated: true, validated_scope: 'layout-preparation', downstream_validated: false };
+        } catch (error) {
+          const code = failureCode(error);
+          return { valid: false, stage: 'layout-preparation',
+            next_step: code === 'stale-layout-preparation' ? 'prepare-layout-calibration' : 'repair-layout-preparation',
+            blockers: [code], artifacts_valid: null, layout_approvable: false, layout_approved: false,
+            runtime_validated: false, downstream_validated: false };
+        }
+      }
       return { ...pageGate, blockers: [], downstream_validated: false };
     }
     catch (error) { return { valid: false, stage: 'page-specs', next_step: 'revalidate-page-specs', blockers: [failureCode(error)] }; }
@@ -129,7 +163,7 @@ async function inspectCheckpointState(workspace, runId) {
   }
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  inspectCheckpoint(process.argv[2], process.argv[3]).then(x => process.stdout.write(JSON.stringify(x, null, 2) + '\n')).catch(e => {
+  inspectCheckpoint(process.argv[2], process.argv[3], { font_file: process.argv[4] ? path.resolve(process.argv[4]) : undefined }).then(x => process.stdout.write(JSON.stringify(x, null, 2) + '\n')).catch(e => {
     process.stderr.write(JSON.stringify({ error: failureCode(e) }) + '\n'); process.exitCode = 1;
   });
 }

@@ -34,16 +34,23 @@ async function sourceContext(workspace, runId, options) {
     publicText({ copy: spec.copy, speaker: spec.speaker, rendered_text: request.render_contract.text_layers.map(layer => layer.text) });
     const selected = finalLock.pages.find(p => p.page_id === page.page_id);
     assert(selected, 'delivery-final-page-missing');
-    const notes = [...(spec.speaker.points ?? []), spec.speaker.transition ?? ''].join('\n').trim();
+    // Flow 07 has revalidated this exact manifest against the live request,
+    // including full source mappings in the native speaker notes.
+    const manifest = await readJson(root, 'editable-ppt/pages/' + page.page_id + '/manifest.json');
+    const notes = manifest.speaker_notes;
+    assert(typeof notes === 'string', 'delivery-speaker-notes-required');
     assert(digest(Buffer.from(notes)) === page.notes_hash, 'delivery-notes-mapping-mismatch');
+    const imageExport = receipt.image_exports?.find(p => p.page_id === page.page_id);
+    assert(imageExport && imageExport.lineage === 'editable-pptx-to-office-pdf-to-poppler-png' &&
+      imageExport.pptx_sha256 === lock.output_hash &&
+      imageExport.pdf_sha256 === receipt.files['deck.pdf'] &&
+      imageExport.file === 'pages/' + page.page_id + '/render-4k.png' &&
+      imageExport.output_sha256 === receipt.files[imageExport.file], 'delivery-editable-4k-lineage-required');
     pages.push({ page_id: page.page_id, title: spec.copy.title, speaker: spec.speaker, notes,
       preview: await load(prefix + '/pages/' + page.page_id + '/render.png', receipt.files['pages/' + page.page_id + '/render.png']),
-      image_4k: await load(selected.standard_image, selected.standard_image_hash),
-      image_provenance: { source: selected.standard_image, native_hash: selected.native_image_hash,
-        original_hash: selected.original_hash, native_dimensions: selected.native_dimensions, render_mode: selected.render_mode,
-        dimensions: selected.standard_dimensions, quality: selected.visual_native_4k ? 'NATIVE_4K' : 'UPSCALED_4K',
-        content_native_4k: true, model: selected.model, profile: 'final-render', provider_quality: selected.quality,
-        visual_upscaled: selected.visual_upscaled_4k, upscaling: selected.visual_upscaled_4k ? 'sharp-lanczos3-validated-by-flow06' : null } });
+      image_4k: await load(prefix + '/' + imageExport.file, imageExport.output_sha256),
+      image_provenance: { ...imageExport, source: prefix + '/' + imageExport.file,
+        lineage: 'approved-editable-pptx-to-office-pdf-to-poppler-png', approved_editable_lock_hash: result.lock_hash } });
   }
   const code = {};
   for (const file of ['delivery.mjs', 'delivery-package.mjs', 'delivery-view.mjs']) code[file] = digest(await readBytes(directory, file));

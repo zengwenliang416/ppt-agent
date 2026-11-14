@@ -3,6 +3,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { failureCode } from '../../_shared/scripts/run-files.mjs';
+import { DEFAULT_TYPOGRAPHY } from '../../_shared/scripts/presentation-typography.mjs';
 
 export const PLUGIN_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 export const INTENTS = ['new-deck', 'style-exploration', 'review', 'revision', 'resume', 'delivery', 'material-preparation'];
@@ -125,7 +126,7 @@ export async function initializeRun({ workspace, runId, input, dryRun = false })
   requireValue(typeof runId === 'string' && RUN_ID.test(runId), 'invalid-run-id');
   const plan = await planIntake(workspace, input);
   const documents = {
-    'request.json': { schema_version: 1, run_id: runId, captured_at: new Date().toISOString(), original_request: plan.input.text, explicit_constraints: plan.input.constraints, constraints_source: 'user', classification: { intent: plan.input.intent, reason: plan.input.reason, source: 'lead' } },
+    'request.json': { schema_version: 1, run_id: runId, captured_at: new Date().toISOString(), original_request: plan.input.text, explicit_constraints: plan.input.constraints, constraints_source: 'user', presentation_defaults: { typography: DEFAULT_TYPOGRAPHY }, classification: { intent: plan.input.intent, reason: plan.input.reason, source: 'lead' } },
     'context-inventory.json': plan.inventory,
     'route.json': plan.route
   };

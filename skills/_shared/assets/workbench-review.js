@@ -2,14 +2,14 @@
   'use strict';
   const live=window.pptWorkbenchLive, material=window.pptWorkbenchMaterial, data=JSON.parse(document.getElementById('workbench-data').textContent), token=window.__pptWorkbenchToken||location.hash.slice(1);
   const stages={research:'研究与需求',materials:'资料与素材',style:'风格选择',narrative:'叙事结构',pages:'逐页内容',requests:'正式页面生成请求',layout:'低画质布局',final:'最终画面',editable:'可编辑 PPT',delivery:'最终交付'};
-  const substages={'style-requests':'风格候选生成请求'};
-  const labels={topic:'主题',purpose:'用途',audience:'受众',use_context:'使用场合',time_range:'时间范围',source_policy:'来源要求',confidentiality:'保密等级',page_budget:'页数',duration_minutes:'演讲时长',language:'语言',exclusions:'排除内容',key_messages:'关键信息',scope:'范围',tone:'语气',wording:'表达方式',value:'内容',origin:'来源类型',evidence_ref:'核对依据',statement:'结论',claim_id:'事实编号',supporting:'支持来源',contradicting:'反证',limitations:'限制',publisher:'发布者',location:'来源地址',retrieved_at:'获取时间',published_at:'发表时间',status:'状态',page_id:'页码',copy:'正文',speaker:'讲稿',layout:'布局',title:'标题',body:'内容',conclusion:'结论',points:'讲述要点',transition:'衔接',seconds:'秒数',description:'说明',safer_wording:'建议表述',exact_content:'文字与数据准确',glyph_coverage:'文字无缺字',readability:'清晰可读',layout_preservation:'布局一致',visual_artifacts:'图像无异常',visual_safe_regions:'图像未侵入文字区','4k_provenance':'清楚原生或放大画质来源',style_match:'风格符合要求',visual_no_text_or_logos:'视觉层没有错误文字或标志',copy_and_citations:'文案与引用准确',readability_contrast:'文字对比与阅读清晰',geometry_and_hierarchy:'几何位置与层级合理',meaningful_difference:'候选方向有明确差异',audience_fit:'适合目标受众',palette_and_typography:'配色与字体适合',composition_and_imagery:'构图与图像风格适合',page_order:'页序正确',exact_content_and_notes:'正文与讲稿准确',visual_continuity:'跨页风格一致',typography_wrapping:'字体和换行正确',visual_assets:'素材无缺失',object_editability:'关键内容可编辑',zero_issues:'没有未解决的问题',style_continuity:'整体风格连贯',density_balance:'内容密度合理',narrative_rhythm:'讲述节奏合理',material_repetition:'素材重复合理',dimensions:'页面尺寸正确',color_contrast:'颜色与对比符合要求',geometry_alignment:'几何与对齐正确',visual_crop:'图片裁切正确',citations:'引用完整',no_missing_or_flattened_content:'无缺失或整页压平'};
+  const substages={'style-requests':'风格候选生成请求','narrative-revision':'页面设计受控修订'};
+  const labels={topic:'主题',purpose:'用途',audience:'受众',use_context:'使用场合',time_range:'时间范围',source_policy:'来源要求',confidentiality:'保密等级',page_budget:'页数',duration_minutes:'演讲时长',language:'语言',exclusions:'排除内容',key_messages:'关键信息',scope:'范围',tone:'语气',wording:'表达方式',value:'内容',origin:'来源类型',evidence_ref:'核对依据',statement:'结论',claim_id:'事实编号',supporting:'支持来源',contradicting:'反证',limitations:'限制',publisher:'发布者',location:'来源地址',retrieved_at:'获取时间',published_at:'发表时间',status:'状态',page_id:'页码',copy:'正文',speaker:'讲稿',layout:'布局',title:'标题',body:'内容',conclusion:'结论',points:'讲述要点',transition:'衔接',seconds:'秒数',description:'说明',safer_wording:'建议表述',exact_content:'文字与数据准确',glyph_coverage:'文字无缺字',readability:'清晰可读',layout_preservation:'布局一致',visual_artifacts:'图像无异常',visual_safe_regions:'图像未侵入文字区','4k_provenance':'清楚原生或放大画质来源',style_match:'风格符合要求',visual_no_text_or_logos:'历史视觉层无文字核对',copy_and_citations:'文案准确，来源显示符合策略（隐藏时不应出现引用）',readability_contrast:'文字对比与阅读清晰',geometry_and_hierarchy:'几何位置与层级合理',meaningful_difference:'候选方向有明确差异',audience_fit:'适合目标受众',palette_and_typography:'配色与字体适合',composition_and_imagery:'构图与图像风格适合',page_order:'页序正确',exact_content_and_notes:'正文与讲稿准确',visual_continuity:'跨页风格一致',typography_wrapping:'字体和换行正确',visual_assets:'素材无缺失',object_editability:'关键内容可编辑',zero_issues:'没有未解决的问题',style_continuity:'整体风格连贯',density_balance:'内容密度合理',narrative_rhythm:'讲述节奏合理',material_repetition:'素材重复合理',dimensions:'页面尺寸正确',color_contrast:'颜色与对比符合要求',geometry_alignment:'几何与对齐正确',visual_crop:'图片裁切正确',citations:'来源显示符合策略',no_missing_or_flattened_content:'无缺失或整页压平'};
   const label=k=>labels[k]||k;
   const values={user_explicit:'用户已确认',model_suggestion:'建议，待确认',workspace_fact:'来自任务资料',external_evidence:'来自核验资料',verified:'已核验',insufficient:'证据不足',public:'可公开',primary:'一手来源',quality:'媒体来源',user:'用户材料',critical:'关键',important:'重要',context:'背景', 'non-critical':'非关键限制'};
   Object.assign(labels,{questions:'研究问题',question:'问题',critical:'是否关键',tracks:'研究分工',question_ids:'关联问题',fact_cutoff:'资料截止时间',budgets:'预算',queries:'查询次数',sources:'来源数量',retries:'重试次数',concurrency:'并行数',allowed_tiers:'允许的来源',max_age_days:'时效范围（天）',risks:'需要注意的条件',criticality:'重要程度',allowed_usage:'可用范围',source_id:'来源编号',tier:'来源等级',access:'公开性',gap_id:'限制编号',question_id:'关联问题',severity:'影响程度',outcomes:'核验结果',claim_ids:'关联结论',issues:'待处理问题',ready_for_review:'是否可评审',usage:'实际用量',accepted_gaps_required:'需确认的限制'});
   Object.assign(labels,{claims:'结论核验',kind:'核验类型',risk:'风险',rationale:'判断依据',attribution:'来源归因',source_ids:'引用来源',method:'计算方法',artifacts:'复算工件',role:'证据用途',file:'文件',verification:'关键结论核验',result:'核验结果',state:'当前阶段',missing_tracks:'待完成研究线'});
   Object.assign(labels,{time:'研究用时',warnings:'进度提醒',time_limit:'用户明确时限',estimated_seconds:'预计用时（秒）',used_seconds:'已记录用时（秒）',hard_limit_seconds:'用户明确时限（秒）',estimate_exceeded:'超过预计用时',limit_exceeded:'超过用户明确时限',user_message_ref:'用户要求依据'});
-  Object.assign(labels,{model:'模型',quality:'画质',size:'尺寸',prompt:'完整提示词',max_requests:'最多请求次数',max_cost:'费用上限',pricing_status:'价格信息',data_scope:'发送的数据范围',candidate_id:'候选方向',authorization:'执行授权',receipt:'执行回执',result_state:'结果状态',request_count:'请求数量',execution_status:'执行状态',authorization_source:'授权来源',request_type:'请求用途'});
+  Object.assign(labels,{model:'模型',quality:'画质',size:'尺寸',prompt:'完整提示词',max_requests:'最多请求次数',max_cost:'费用上限',pricing_status:'价格信息',data_scope:'发送的数据范围',candidate_id:'候选方向',authorization:'执行授权',receipt:'执行回执',result_state:'结果状态',request_count:'请求数量',execution_status:'执行状态',authorization_source:'授权来源',request_type:'请求用途',pipeline_contract:'生成合同',reference_images:'参考图片',mime_type:'图片格式',sha256:'文件指纹',content_accuracy:'模型文字、数字准确；来源按策略显示，隐藏时无引用',exact_text_numbers_citations:'逐项核对模型文字、数字与来源策略；隐藏时不应出现引用',generated_text_accuracy:'模型文字、数字准确；来源按策略显示，隐藏时无引用'});
   Object.assign(values,{primary_record:'一手原始记录',derived_calculation:'可复算派生结果',attributed_report:'明确归因的报告',independent:'独立交叉佐证',standard:'一般风险',high:'高风险',corroborated:'已交叉佐证','requires-limitation-acceptance':'待明确接受使用限制',blocked:'证据校验阻塞',collecting:'研究尚在收集','aggregate-required':'需要重新汇总','awaiting-review':'等待研究结果评审',conflicted:'存在资料差异',partially_verified:'部分核实',stale:'已过时'});
   Object.assign(values,{'research-time-estimate-exceeded':'研究耗时超过估算（进度提醒）','research-time-limit-exceeded':'研究超过用户明确时限'});
   const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
@@ -23,6 +23,18 @@
   const status=el('p',undefined,'canvas-review-status'), body=el('div',undefined,'canvas-review-body'), footer=el('footer',undefined,'canvas-review-footer');
   status.setAttribute('role','status');panel.append(header,nav,status,body,footer);document.body.append(panel);
   let current=null,requestNumber=0,focusPage=null,sending=false,activeFeedback=null,interactionContext={editable:false,markable:false};
+  let pageSelection=null;
+  const pageNavigation=window.pptPageNavigation;
+  const expand=el('button','放大查看');expand.id='canvas-view-expand';expand.hidden=true;expand.setAttribute('aria-pressed','false');
+  expand.onclick=()=>{const expanded=panel.classList.toggle('canvas-review-expanded');expand.textContent=expanded?'恢复窗口':'放大查看';expand.setAttribute('aria-pressed',String(expanded));};header.insertBefore(expand,back);
+  const navigationLocked=()=>sending||Boolean(body.querySelector('.canvas-brief-editor,.story-design-editor[open],.story-source-display details[open]'))||Boolean(footer.querySelector('.review-composer:not([hidden])'));
+  function navigatePage(delta){
+    if(!pageSelection||navigationLocked())return;
+    const index=pageSelection.ids.indexOf(focusPage),next=pageSelection.ids[index+delta];
+    if(index<0||!next)return;
+    pageSelection.select(next);
+  }
+  pageNavigation.bind(panel,{surface:'.canvas-page-view figure,.story-slide:not(.story-slide-mini)',canNavigate:()=>panel.open&&Boolean(pageSelection)&&Boolean(focusPage)&&!navigationLocked(),navigate:navigatePage});
   const previousViews=new Map();
   nav.append(el('small','制作流程','review-nav-label'));
   for(const [index,[id,name]] of Object.entries(stages).entries()){const b=el('button');b.append(el('span',String(index+1).padStart(2,'0'),'review-stage-number'),el('span',name));b.dataset.stage=id;b.onclick=()=>open(id);nav.append(b);}
@@ -57,11 +69,61 @@
     'final-brief-incomplete':'最终制作需求仍有缺项，请先由助手根据本次研究补齐待审内容。',
     'coverage-mismatch':'保存的覆盖结果与实时证据不一致，请重新汇总。',
     'corpus-track-mismatch':'事实或来源台账与研究记录不一致，请核对后重新汇总。'
-  };if(research[kind])return research[kind];return ({'sharp-runtime-required':'图像校验运行环境未加载，请重新启动更新后的画布服务；已有任务数据仍保留。','canvas-changes-requested':'还有退回修改意见，请先核对修改结果或撤回意见。','stale-canvas-review':'内容已有更新，请重新查看后确认。','canvas-observations-required':'请逐项核对并勾选。','canvas-limitations-not-accepted':'请明确接受列出的资料限制。','canvas-selection-required':'请先选定一个候选方向。','explicit-canvas-approval-required':'请核对当前内容，并通过确认区提交决定。','review-resolution-requires-new-version':'目前还是退回时的版本，请等待修改；误提的意见可以撤回。','canvas-review-not-ready':'当前内容尚未满足该环节的批准条件。','ENOENT':'该环节尚未准备好。','brief-edit-requires-research-revision':'研究已开始或需求已批准，请先评估修改对研究及后续页面的影响。','no-brief-changes':'内容没有变化，请返回查看区确认需求。','invalid-brief-edit-value':'必填项不能为空；选填项可留空。','invalid-presentation-budget':'页数和时长须填写 1–1000 的整数。','invalid-opinion-resolution':'处理结果未保存，请重新打开这条意见后再确认。','opinion-withdrawal-reason-required':'撤回意见前，请填写撤回原因。'})[code]||code;}
+  };if(research[kind])return research[kind];return ({'sharp-runtime-required':'图像校验运行环境未加载，请重新启动更新后的画布服务；已有任务数据仍保留。','canvas-changes-requested':'还有退回修改意见，请先核对修改结果或撤回意见。','stale-canvas-review':'内容已有更新，请重新查看后确认。','stale-workbench-operation':'任务内容已有更新，旧提交未执行；请核对新内容和原回执。','canvas-observations-required':'请逐项核对并勾选。','canvas-limitations-not-accepted':'请明确接受列出的资料限制。','canvas-selection-required':'请先选定一个候选方向。','explicit-canvas-approval-required':'请核对当前内容，并通过确认区提交决定。','review-resolution-requires-new-version':'目前还是退回时的版本，请等待修改；误提的意见可以撤回。','canvas-review-not-ready':'当前内容尚未满足该环节的批准条件。','ENOENT':'该环节尚未准备好。','brief-edit-requires-research-revision':'研究已开始或需求已批准，请先评估修改对研究及后续页面的影响。','no-brief-changes':'内容没有变化，请返回查看区确认需求。','invalid-brief-edit-value':'必填项不能为空；选填项可留空。','invalid-presentation-budget':'页数和时长须填写 1–1000 的整数。','invalid-opinion-resolution':'处理结果未保存，请重新打开这条意见后再确认。','opinion-withdrawal-reason-required':'撤回意见前，请填写撤回原因。'})[code]||code;}
   async function post(type,input){
-    if(!data.live||material?.disconnected)return material.queue({type,input});
-    const response=await fetch('/operation',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({type,input})});
-    const result=await response.json();if(!response.ok){const error=Error(statusMessage(result.error));error.code=result.error;throw error;}return result;
+    const action={type,input,base_snapshot_hash:current?.snapshot_hash??data.runtime.snapshot_hash};
+    try {
+      const result=await material.submit(action);
+      return result.result ? {...result.result,receipt:result.receipt} : result;
+    } catch(error) { const message=statusMessage(error.code??error.message);error.message=message;throw error; }
+  }
+
+  function renderRevision(revision){
+    const section=el('section',undefined,'canvas-revision');section.id='canvas-narrative-revision';
+    section.append(el('h3','本次受控修订'),el('p',revision.reason,'revision-reason'));
+    const binding=el('dl',undefined,'revision-binding');
+    for(const [name,value] of [['提案 review_hash',revision.review_hash],['请求 request_hash',revision.request_hash]]){
+      const row=el('div');row.append(el('dt',name),el('dd',value));binding.append(row);
+    }
+    section.append(binding,el('p','仅确认下方展示的变更与审批重开。修订后的叙事、页面规格、布局和图像仍须按原流程重新核对。','revision-boundary'));
+    const impact=el('dl',undefined,'revision-impact'),lockNames={narrative:'叙事审批','page-specs':'整套页面规格审批'};
+    for(const [key,title] of [['changed_page_ids','变更页'],['invalidated_locks','将失效的审批'],['reusable_page_ids','可复用页'],['review_required_page_ids','需重新评审页'],['new_page_ids','新增页'],['removed_page_ids','移除页']]){
+      const values=revision.impact?.[key]??[],row=el('div');row.append(el('dt',title),el('dd',values.length?values.map(value=>lockNames[value]??value).join('、'):'无'));impact.append(row);
+    }
+    section.append(impact);
+    const preserved=el('div',undefined,'revision-preserved');preserved.append(el('h4','保留内容'));
+    preserved.append(el('p',[revision.preserved?.upstream?'既有上游研究、需求、素材与风格保留':null,revision.preserved?.history?'原稿与审批历史保留':null].filter(Boolean).join('；')));
+    preserved.append(el('p','未变更页：'+(revision.preserved?.unchanged_page_ids?.join('、')||'无')));section.append(preserved);
+    for(const [index,change] of (revision.changes??[]).entries()){
+      const detail=el('details',undefined,'revision-page-change');detail.dataset.revisionPage=change.page_id;detail.open=index===0;
+      detail.append(el('summary',change.page_id+' · 当前稿与候选对照'),el('p','变更字段：'+(change.changed_fields?.join('、')||'整页')));
+      if(change.field_changes?.length){
+        const table=el('table',undefined,'revision-field-changes'),head=el('thead'),headRow=el('tr'),rows=el('tbody');
+        for(const title of ['变化位置','当前值','候选值'])headRow.append(el('th',title));head.append(headRow);table.append(head,rows);
+        for(const field of change.field_changes){
+          const row=el('tr');row.dataset.fieldPath=field.path;row.append(el('th',field.path));
+          for(const [key,title] of [['before','当前值'],['after','候选值']]){
+            const cell=el('td');cell.dataset.label=title;
+            cell.append(el(typeof field[key]==='object'?'pre':'span',field[key]===undefined?'—':typeof field[key]==='object'?JSON.stringify(field[key],null,2):String(field[key])));row.append(cell);
+          }
+          rows.append(row);
+        }
+        detail.append(table);
+      }
+      const completePage=el('details',undefined,'revision-page-source');completePage.append(el('summary','查看本页完整前后稿'));
+      const columns=el('div',undefined,'revision-comparison');
+      for(const [key,title] of [['before','当前稿'],['after','候选稿']]){
+        const column=el('section');column.append(el('h4',title),el('pre',JSON.stringify(change[key],null,2)));columns.append(column);
+      }
+      completePage.append(columns);detail.append(completePage);section.append(detail);
+    }
+    if(revision.source_plan||revision.target_plan){
+      const complete=el('details',undefined,'revision-complete');complete.append(el('summary','完整叙事前后稿（含未变更内容）'));
+      const columns=el('div',undefined,'revision-comparison');
+      for(const [key,title] of [['source_plan','当前完整叙事'],['target_plan','候选完整叙事']]){const column=el('section');column.append(el('h4',title),el('pre',JSON.stringify(revision[key],null,2)));columns.append(column);}
+      complete.append(columns);section.append(complete);
+    }
+    return section;
   }
   function busyControls(){for(const root of [body,footer])for(const button of root.querySelectorAll('button'))if(!button.disabled){button.dataset.reviewBusy='';button.disabled=true;}}
   function releaseControls(){panel.querySelectorAll('[data-review-busy]').forEach(b=>{delete b.dataset.reviewBusy;b.disabled=false;});}
@@ -77,9 +139,10 @@
       await open(current.stage,focusPage,interactionContext.editable,interactionContext.markable,activeFeedback);
       await live.refreshFeedback?.();live.message('本次操作已记录到任务。');
     }catch(e){
-      if(e.code==='stale-canvas-review')await open(input.stage,focusPage,interactionContext.editable,interactionContext.markable,activeFeedback);
+      if(['stale-canvas-review','stale-workbench-operation'].includes(e.code))await open(input.stage,focusPage,interactionContext.editable,interactionContext.markable,activeFeedback);
       status.textContent=e.message;
       const feedback=footer.querySelector('.review-submit-feedback');if(feedback){feedback.textContent=e.message;feedback.classList.remove('pending');}
+      if(['outcome-unknown','stale','conflict'].includes(material?.pendingSubmission(current?.stage)?.status))renderSubmissionState?.();
     }finally{
       sending=false;releaseControls();footer.removeAttribute('aria-busy');
       const approve=footer.querySelector('[data-approve]');if(current&&approve)approve.disabled=!current.can_approve||Boolean(material?.pendingSubmission(current.stage));
@@ -147,6 +210,7 @@
   function render(view){
     const decision=view.decision_context;
     window.pptWorkbenchUpdateBrief?.(view);
+    pageSelection=null;expand.hidden=true;
     current=view;title.textContent=view.title;body.replaceChildren();footer.replaceChildren();footer.hidden=false;briefEdit.hidden=!view.editor;briefEdit.disabled=!view.editor?.enabled;briefEdit.title=view.editor?.reason??'';
     appendFeedbackContext(view);
     if(view.next_actions?.length){
@@ -154,6 +218,10 @@
       for(const action of view.next_actions){const item=el('div');if(action.reason)item.append(el('p',action.reason));const button=el('button',action.label);button.dataset.nextStage=action.stage;button.onclick=()=>open(action.stage);item.append(button);next.append(item);}body.append(next);
     }
     if(view.editor?.reason)body.append(el('p',view.editor.reason,'review-edit-limit'));
+    if(view.revision){
+      if(view.storyboard)body.append(el('p','下方为本次待确认的候选方案结构草图，不是已批准设计或模型生成图片。','story-hint'));
+      body.append(renderRevision(view.revision));
+    }
     if(view.research_time){
       const time=view.research_time,minutes=s=>Number((s/60).toFixed(1))+' 分钟',notice=el('aside',undefined,'review-time-notice');
       notice.dataset.state=time.limit_exceeded?'blocked':time.estimate_exceeded?'warning':'info';
@@ -168,28 +236,49 @@
       const notice=el('p',counts.length?'限制已更新（'+counts.join('，')+'），请核对变化并重新确认。':'内容已更新，请重新核对本次研究、需求及使用限制。','review-limitations-changed');notice.setAttribute('role','status');body.append(notice);
     }
     const limitationSummary=renderLimitations(view,changes);if(limitationSummary)body.append(limitationSummary);
-    nav.querySelectorAll('button').forEach(b=>{const active=b.dataset.stage===(view.stage==='style-requests'?'style':view.stage.split(':')[0]);b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');});
+    nav.querySelectorAll('button').forEach(b=>{const active=b.dataset.stage===(view.stage==='style-requests'?'style':view.stage==='narrative-revision'?'narrative':view.stage.split(':')[0]);b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');});
     status.dataset.state=view.locked?'approved':(view.blockers.length||view.approval_blocked)?'blocked':view.can_approve?'ready':'pending';
     status.textContent=view.locked?(view.phase==='brief'?'制作需求已确认，等待助手开展研究；研究结果完成后再单独审批。':decision.label+'已确认。仍可提出意见，历史记录会保留。'):view.approval_blocked?'还有退回修改意见待处理，完成后可继续审批。':view.blockers.length?'当前仍有待处理项：'+view.blockers.map(statusMessage).join('；'):view.can_approve?(view.phase==='brief'?'核对制作需求后可确认；这一步不批准尚未开展的研究。':'请核对'+decision.label+'，再确认或提出修改意见。'):'该环节的内容尚在准备中。';
     if(view.stage==='style-requests'&&view.generation_summary){status.dataset.state=view.blockers.length?'blocked':view.generation_summary.status;status.textContent=view.generation_summary.label+(view.blockers.length?'。'+view.blockers.map(statusMessage).join('；'):'。生成授权不等于风格方向确认。');}
     if(view.images.length){
-      const gallery=el('section',undefined,'canvas-page-view'),screen=el('figure'),img=el('img'),caption=el('figcaption'),strip=el('div',undefined,'canvas-filmstrip');img.alt='当前页面';screen.append(img,caption);gallery.append(screen,strip);body.append(gallery);
-      const show=p=>{focusPage=p.page_id;img.src=material?.image(p.file)??('/artifact/'+p.file.split('/').map(encodeURIComponent).join('/'));img.alt=p.title;caption.textContent=p.title;strip.querySelectorAll('button').forEach(b=>b.classList.toggle('active',b.dataset.pageId===p.page_id));};
-      for(const p of view.images){const b=el('button',p.title);b.dataset.pageId=p.page_id;b.onclick=()=>show(p);strip.append(b);}show(view.images.find(p=>p.page_id===focusPage)||view.images[0]);
+      const gallery=el('section',undefined,'canvas-page-view'),screen=el('figure'),img=el('img'),caption=el('figcaption'),strip=el('div',undefined,'canvas-filmstrip');
+      img.alt='当前页面';img.draggable=false;screen.tabIndex=0;screen.append(img,caption);
+      const paging=pageNavigation.controls(navigatePage);gallery.append(paging.root,el('p',pageNavigation.hint,'page-navigation-hint'),screen,strip);body.append(gallery);expand.hidden=false;
+      const show=p=>{
+        focusPage=p.page_id;window.pptWorkbenchSelectPage?.(focusPage);
+        img.src=material?.image(p.file)??('/artifact/'+p.file.split('/').map(encodeURIComponent).join('/'));img.alt=p.title;
+        caption.textContent=[p.title,p.note,...(p.issues??[])].filter(Boolean).join(' · ');mark.hidden=Boolean(view.validation_pending)||!interactionContext.markable||p.placeholder===true;
+        strip.querySelectorAll('button').forEach(b=>{const active=b.dataset.pageId===p.page_id;b.classList.toggle('active',active);b.setAttribute('aria-current',active?'page':'false');});
+        paging.update(view.images.indexOf(p),view.images.length);
+      };
+      const selectImagePage=id=>{if(navigationLocked())return;focusPage=id;render(view);body.querySelector('.canvas-page-view figure')?.focus({preventScroll:true});};
+      pageSelection={ids:view.images.map(p=>p.page_id),select:selectImagePage};
+      for(const p of view.images){const b=el('button',p.title);b.dataset.pageId=p.page_id;b.onclick=()=>selectImagePage(p.page_id);strip.append(b);}show(view.images.find(p=>p.page_id===focusPage)||view.images[0]);
     }
     if(view.storyboard&&window.pptCanvasStoryboard){
       if(focusPage&&!view.storyboard.pages.some(p=>p.page_id===focusPage))focusPage=null;
-      body.append(window.pptCanvasStoryboard.render(view.storyboard,{focusPage,onSelect:id=>{focusPage=id;render(view);body.scrollTop=0;},
-        onSave:view.stage==='narrative'&&!view.locked?async(page_id,design)=>{const result=await post('edit-page-design',{before_hash:view.storyboard.plan_hash,page_id,design});if(result.queued){live.message('本页修改已记录，等待助手核验应用。');return;}await open(view.stage,page_id,true);live.message('本页生成方案已保存，草图与提示词已同步；请重新核对。');}:null}));
+      const selectStoryPage=id=>{if(navigationLocked())return;focusPage=id;window.pptWorkbenchSelectPage?.(id);render(view);body.scrollTop=0;body.querySelector('.story-slide:not(.story-slide-mini),.story-card')?.focus({preventScroll:true});};
+      pageSelection={ids:view.storyboard.pages.map(p=>p.page_id),select:selectStoryPage};expand.hidden=!focusPage;
+      if(focusPage)window.pptWorkbenchSelectPage?.(focusPage);
+      body.append(window.pptCanvasStoryboard.render(view.storyboard,{focusPage,revisionRequired:view.locked||view.stage==='pages',onSelect:selectStoryPage,
+        onSourceDisplay:['narrative','pages'].includes(view.stage)?async input=>{const result=await post('edit-source-display',input);if(result.queued){live.message('来源显示调整已暂存，尚未写入任务。请恢复工作台连接后核对原记录。');return result;}if(result.status==='revision-preview-ready'){await open('narrative-revision');live.message('来源显示修订提案已准备，请核对差异后明确确认。');return result;}await open(view.stage,focusPage,true);live.message('整套来源显示已保存，草图与提示词已更新；请重新核对。');return result;}:null,
+        onSave:['narrative','pages'].includes(view.stage)?async(page_id,design)=>{const result=await post('edit-page-design',{before_hash:view.storyboard.plan_hash,page_id,design});if(result.queued){live.message('本页修改已记录，等待助手核验并准备修订提案；尚未修改批准稿。');return result;}if(result.status==='revision-preview-ready'){await open('narrative-revision');live.message('修订提案已准备，请核对当前稿与候选差异后明确确认。');return result;}await open(view.stage,page_id,true);live.message('本页生成方案已保存，草图与提示词已同步；请重新核对。');return result;}:null}));
       edit.hidden=!focusPage;edit.textContent='编辑本页';
     }
     const pageData=view.blocks.flatMap(b=>Array.isArray(b.data)?b.data.filter(p=>p?.page_id):[]);
     const ids=[...new Set(pageData.map(p=>p.page_id))];
-    if(ids.length){const select=el('select');select.setAttribute('aria-label','查看页面');select.append(new Option('整套页面',''));for(const id of ids)select.append(new Option(id,id));select.value=focusPage??'';select.onchange=()=>{focusPage=select.value||null;render(view);};body.append(select);}
+    if(ids.length){const select=el('select');select.setAttribute('aria-label','查看页面');select.append(new Option('整套页面',''));for(const id of ids)select.append(new Option(id,id));select.value=focusPage??'';select.onchange=()=>{focusPage=select.value||null;window.pptWorkbenchSelectPage?.(focusPage);render(view);};body.append(select);}
     let detailsRoot=body;
     if(view.storyboard){detailsRoot=el('details',undefined,'story-source-details');detailsRoot.append(el('summary','结构、证据与字段详情'));body.append(detailsRoot);}
     for(const [index,block] of view.blocks.entries()){const section=el('details',undefined,'canvas-review-section');section.open=!view.storyboard&&(index===0||Boolean(focusPage));const summary=el('summary');summary.append(el('span',block.title));if(Array.isArray(block.data))summary.append(el('small',block.data.length+' 项','review-count'));section.append(summary);const data=focusPage&&Array.isArray(block.data)&&block.data.some(p=>p?.page_id===focusPage)?block.data.filter(p=>p.page_id===focusPage):block.data;section.append(renderValue(data));detailsRoot.append(section);}
     if(!view.blocks.length)body.append(el('p',view.blockers.length?'当前内容因加载错误未能展示。请先处理上方错误，无需重新制作或重复审批。':'内容准备好后会出现在这里，不需要另开页面。'));
+    if(view.validation_pending){
+      edit.hidden=true;briefEdit.hidden=true;mark.hidden=true;
+      status.dataset.state=view.validation_error?'blocked':'pending';
+      status.textContent=view.validation_error?'校验未完成：'+view.validation_error+'。已保存的页面仍可查看，暂不能确认。':'已显示保存的页面，正在校验当前版本；可先查看和翻页，完成后开放确认与意见操作。';
+      if(view.validation_error){const retry=el('button','重新校验');retry.onclick=()=>open(view.stage,focusPage,interactionContext.editable,interactionContext.markable,activeFeedback);footer.append(retry);}
+      return;
+    }
     if(view.feedback.length){const history=el('section',undefined,'canvas-review-section');history.append(el('h3','意见与处理记录'));
       for(const item of view.feedback){const row=el('article');row.append(el('p',(item.decision==='request-changes'?'退回修改':'意见')+' · '+(item.status==='open'?'待处理':'已处理')),el('p',item.note));
         if(item.status==='open'){const reason=el('input');reason.placeholder='处理说明（选填）；撤回时需填写原因';reason.setAttribute('aria-label','处理说明或撤回原因');reason.maxLength=1000;reason.oninput=()=>reason.setCustomValidity('');
@@ -220,7 +309,7 @@
     const actions=el('div',undefined,'canvas-review-actions');
     const approve=el('button',view.locked?decision.label+'已确认':decision.entry_label);approve.dataset.approve='';approve.disabled=!view.can_approve;approve.setAttribute('aria-expanded','false');approve.setAttribute('aria-controls',composer.id);
     if(view.stage==='style-requests'&&view.locked)approve.textContent=view.generation_summary?.status==='outcome-unknown'?'需核对原请求结果':view.generation_summary?.status==='generated'?'候选已生成':'当前请求已授权';
-    const submitApproval=()=>perform('approve-review',{stage:view.stage,content_hash:view.content_hash,decision:'approve',checks:Object.fromEntries([...observation.querySelectorAll('[data-check]')].map(n=>[n.dataset.check,n.checked])),accepted:observation.querySelector('[data-accept-limitations]')?.checked?view.accept.map(g=>g.id):[],choice:observation.querySelector('select')?.value??null,note:note.value});
+    const submitApproval=()=>perform('approve-review',{stage:view.stage,content_hash:view.content_hash,decision:'approve',checks:Object.fromEntries([...observation.querySelectorAll('[data-check]')].map(n=>[n.dataset.check,n.checked])),accepted:observation.querySelector('[data-accept-limitations]')?.checked?view.accept.map(g=>g.id):[],choice:view.revision?.review_hash??observation.querySelector('select')?.value??null,note:note.value});
     const comment=el('button','提意见'),reject=el('button','退回修改');
     const submit=el('button','提交确认'),cancel=el('button','返回查看');submit.id='canvas-decision-submit';submit.setAttribute('aria-describedby','canvas-confirmation-effect canvas-submit-feedback');
     const begin=(mode,restoring=false)=>{
@@ -264,7 +353,7 @@
     const hintText=view.stage==='style-requests'?(view.generation_summary?.status==='outcome-unknown'?'执行结果待核对':view.locked?'当前生成请求已授权':'查看请求后再授权'):view.locked?'当前版本已确认':'查看后再确认';
     const hint=el('small',hintText,'review-action-hint');actions.append(hint,comment,reject,approve);footer.append(actions);
     const receipt=el('section',undefined,'review-decision-receipt');receipt.hidden=true;receipt.setAttribute('role','status');receipt.tabIndex=-1;
-    const receiptTitle=el('strong'),receiptText=el('p'),recordButton=el('button','查看提交记录'),saveButton=el('button','保存材料并交给助手');recordButton.onclick=()=>material?.openRecords();saveButton.onclick=()=>material?.save();receipt.append(receiptTitle,receiptText,saveButton,recordButton);footer.append(receipt);
+    const receiptTitle=el('strong'),receiptText=el('p'),recordButton=el('button','查看提交记录'),saveButton=el('button','备份材料（可选）');recordButton.onclick=()=>material?.openRecords();saveButton.onclick=()=>material?.save();receipt.append(receiptTitle,receiptText,saveButton,recordButton);footer.append(receipt);
     renderSubmissionState=()=>{
       const pending=material?.pendingSubmission(view.stage),others=material?.pendingSubmissions?.()??[];
       if(!pending){
@@ -284,10 +373,35 @@
   }
   async function open(stage,pageId=null,editable=false,markable=false,feedbackId=null,startEditing=false){
     if(!Object.hasOwn(stages,stage)&&!Object.hasOwn(substages,stage)&&!stage.startsWith('editable:'))return;
-    renderSubmissionState=null;activeFeedback=feedbackId;interactionContext={editable,markable};current=null;briefEdit.hidden=true;edit.hidden=true;mark.hidden=true;focusPage=pageId;const request=++requestNumber;title.textContent=stages[stage]??substages[stage]??'可编辑页面';status.textContent='正在读取当前内容…';body.replaceChildren();footer.replaceChildren();if(!panel.open)panel.showModal();
-    try{let view;if(data.live&&!material?.disconnected){try{const response=await fetch('/review/'+stage,{headers:{Authorization:'Bearer '+token}});view=await response.json();if(!response.ok)throw Error(statusMessage(view.error));await material?.rememberReview(view);}catch(e){if(!material)throw e;view=material.readReview(stage);material.disconnected=true;material.message('连接已结束，完整材料与标记仍可查看；新提交由助手核验应用。');}}else view=material.readReview(stage);if(request!==requestNumber)return;view.localLimitationChanges=limitationChanges(previousViews.get(stage)??material?.previousDraft(stage,view.content_hash)?.view,view);previousViews.set(stage,{content_hash:view.content_hash,accept:view.accept,locked:view.locked,phase:view.phase});edit.hidden=!editable;mark.hidden=!markable;render(view);if(startEditing&&view.editor?.enabled)renderEditor(view);}catch(e){status.textContent=e.message;}
+    renderSubmissionState=null;pageSelection=null;expand.hidden=true;activeFeedback=feedbackId;interactionContext={editable,markable};current=null;briefEdit.hidden=true;edit.hidden=true;mark.hidden=true;focusPage=pageId;const request=++requestNumber;title.textContent=stages[stage]??substages[stage]??'可编辑页面';status.textContent='正在读取当前内容…';body.replaceChildren();footer.replaceChildren();if(!panel.open)panel.showModal();
+    let preview=null;
+    const read=async route=>{const response=await fetch(route,{headers:{Authorization:'Bearer '+token}});const view=await response.json();if(!response.ok)throw Error(statusMessage(view.error));return view;};
+    try{
+      let view;
+      if(data.live&&!material?.disconnected){
+        try{
+          if(stage==='layout'){
+            preview=await read('/review-preview/layout');
+            if(request!==requestNumber||!panel.open)return;
+            render(preview);
+          }
+          view=await read('/review/'+stage);
+          if(request!==requestNumber||!panel.open)return;
+          await material?.rememberReview(view);
+        }catch(e){
+          if(request!==requestNumber||!panel.open)return;
+          if(preview){preview.validation_error=e.message;render(preview);return;}
+          if(!material)throw e;
+          material.disconnected=true;material.message('连接已结束，已加载的材料与标记仍可查看；其它环节请恢复连接后打开。');view=material.readReview(stage);
+        }
+      }else view=material.readReview(stage);
+      if(request!==requestNumber||!panel.open)return;
+      view.localLimitationChanges=limitationChanges(previousViews.get(stage)??material?.previousDraft(stage,view.content_hash)?.view,view);
+      previousViews.set(stage,{content_hash:view.content_hash,accept:view.accept,locked:view.locked,phase:view.phase});
+      edit.hidden=!editable;mark.hidden=!markable;render(view);if(startEditing&&view.editor?.enabled)renderEditor(view);
+    }catch(e){if(request===requestNumber&&panel.open)status.textContent=e.message;}
   }
-  window.addEventListener('ppt-material-submission-change',()=>{if(current&&panel.open&&!sending)render(current);});
-  window.pptWorkbenchReview={open,close:()=>panel.close(),handleFeedback:item=>open(item.stage,null,false,false,item.id,true)};
+  window.addEventListener('ppt-material-submission-change',()=>{if(current&&panel.open){if(sending)renderSubmissionState?.();else render(current);}});
+  window.pptWorkbenchReview={open,selectPage:id=>{focusPage=id;},close:()=>panel.close(),handleFeedback:item=>open(item.stage,null,false,false,item.id,true)};
   const entry=el('button','查看与评审');entry.id='canvas-review-open';entry.onclick=()=>open('research');document.querySelector('.header-actions').prepend(entry);
 })();
