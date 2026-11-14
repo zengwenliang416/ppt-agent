@@ -90,7 +90,8 @@ export function normalizeDataset(dataset, claims, sources) {
   }
   assert(Array.isArray(dataset.transformations) && dataset.transformations.length <= 20, 'invalid-transformations');
   let rows = structuredClone(dataset.original_rows);
-  const outputUnits = Object.fromEntries(dataset.columns.filter(c => rows.some(r => typeof r[c] === 'number')).map(c => [c, dataset.units]));
+  if(dataset.column_units!==undefined)assert(record(dataset.column_units)&&Object.entries(dataset.column_units).every(([column,unit])=>dataset.columns.includes(column)&&text(unit)), 'invalid-column-units');
+  const outputUnits = Object.fromEntries(dataset.columns.filter(c => rows.some(r => typeof r[c] === 'number')).map(c => [c, dataset.column_units?.[c]??dataset.units]));
   for (const operation of dataset.transformations) {
     assert(record(operation) && operation.type === 'scale' && dataset.columns.includes(operation.column) &&
       Number.isFinite(operation.factor) && text(operation.reason) && text(operation.output_units), 'unsupported-data-transformation');

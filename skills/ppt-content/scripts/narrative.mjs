@@ -12,7 +12,7 @@ const identifier = x => typeof x === 'string' && /^[a-z0-9][a-z0-9-]{0,79}$/.tes
 const roles = ['setup', 'tension', 'proof', 'climax', 'resolution', 'action'];
 const frames = ['pyramid', 'scqa', 'pas', 'teaching', 'chronological', 'launch'];
 const levels = ['low', 'medium', 'high'];
-export const narrativeOperationTypes = ['select-candidate', 'reorder-pages', 'reorder-sections', 'edit-canvas', 'add-page', 'remove-page', 'merge-pages', 'split-page', 'edit-narrative-page'];
+export const narrativeOperationTypes = ['select-candidate', 'reorder-pages', 'reorder-sections', 'edit-canvas', 'add-page', 'remove-page', 'merge-pages', 'split-page', 'edit-narrative-page', 'set-page-designs', 'set-source-display'];
 
 export async function narrativeContext(workspace, runId) {
   const root = await runDirectory(workspace, runId);
@@ -183,6 +183,31 @@ export function proposeNarrativeOperation(current, candidates, ctx, operation) {
         item[node.kind === 'chapter' ? 'title' : 'conclusion'] = node.title;
         if(node.kind==='page'&&item.visual_plan)item.visual_plan.copy.conclusion=node.title;
         if ((item.summary ?? '') !== node.summary) item.summary = node.summary;
+      }
+    }
+    if (operation.type === 'set-source-display') {
+      assert(record(value) && Object.keys(value).every(k => ['source_display', 'annotations'].includes(k)) &&
+        ['show', 'hide'].includes(value.source_display) && (!Object.hasOwn(value, 'annotations') || record(value.annotations)), 'invalid-source-display-edit');
+      const annotations = value.annotations ?? {};
+      assert(Object.keys(annotations).every(id => next.pages.some(p => p.page_id === id)), 'unknown-source-display-page');
+      for (const page of next.pages) {
+        assert(record(page.visual_plan), 'source-display-requires-page-design:' + page.page_id);
+        page.visual_plan.source_display = value.source_display;
+        if (Object.hasOwn(annotations, page.page_id)) page.visual_plan.source_annotations = structuredClone(annotations[page.page_id]);
+        validateVisualPlan(page.visual_plan, page.conclusion);
+      }
+    }
+    if (operation.type === 'set-page-designs') {
+      assert(Array.isArray(value) && value.length === next.pages.length &&
+        value.every(item => record(item) && Object.keys(item).length === 2 &&
+          identifier(item.page_id) && record(item.design)) &&
+        new Set(value.map(item => item.page_id)).size === next.pages.length &&
+        next.pages.every(page => value.some(item => item.page_id === page.page_id)),
+      'complete-page-designs-required');
+      for (const page of next.pages) {
+        const design = value.find(item => item.page_id === page.page_id).design;
+        validateVisualPlan(design, page.conclusion);
+        page.visual_plan = structuredClone(design);
       }
     }
     if (operation.type === 'add-page') {

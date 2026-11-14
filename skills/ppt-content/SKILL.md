@@ -3,8 +3,9 @@ name: ppt-content
 description: "PPT Agent 内容角色。将批准的研究、数据和素材整理成可追溯的内容模块，并为叙事与页面规格规划提供输入。素材整理不决定最终页序，不生成创意图片，不自行批准研究或页面设计。"
 ---
 
-用户查看先使用主技能 `ppt/scripts/workbench.mjs build WORKSPACE RUN_ID` 生成的持久总画布；
-通过 `capture-material` / `apply-material` 回流明确提交；宿主无法打开本地 HTML 时才复用 `serve`。
+用户查看使用主技能 `ppt/scripts/workbench.mjs open WORKSPACE RUN_ID` 的本机总画布并复用会话；
+草稿自动保存到 Run，明确提交经过持久回执和原阶段校验。助手继续前先 `inspect` 读取记录。
+`build` / `export` 和“备份材料”只用于可选离线备份；旧离线记录才用 `capture-material` / `apply-material` 导入。
 查看与审批直接在画布对应节点/页面展开；不要再打开独立研究、风格、布局或重建评审 HTML。
 阶段快照 HTML 仅作为检查证据，交互统一留在总画布。具体交互以 `../ppt/references/workbench.md` 为准。
 

@@ -33,6 +33,7 @@ An already approved narrative, existing page specs or page-spec lock returns
 | add-page | value contains after_page_id (null for start) and the complete new page |
 | remove-page | page_id names the page; remaining must-use coverage and narrative roles must still pass |
 | edit-narrative-page | page_id names the page; value is its complete replacement with the same ID |
+| set-page-designs | value is an array containing exactly one `{page_id, design}` for every active page; every complete visual plan is validated against its current conclusion |
 | merge-pages | value contains adjacent, ordered page_ids and an explicit replacement page retaining the first ID |
 | split-page | page_id names the source; value is an array of explicit replacement pages retaining the source ID first |
 
@@ -41,6 +42,9 @@ total speaking time. New page IDs cannot reuse active or retired IDs. Page
 budget changes require the requirements amendment path; no operation grants
 additional budget. Module references remain confined to the frozen pack.
 Structural validation does not prove that a rewritten conclusion is factual.
+The batch design operation changes only visual plans, retains page identities
+and ordering, and is one hash-bound operation; it does not approve any design
+or authorize generation.
 
 Original candidates and the initial recommendation remain immutable. The
 current plan's candidate_id identifies the adopted working narrative. Switching
@@ -78,6 +82,50 @@ font measurement. Numerical values and semantic truth require the content
 role's source checking; the script validates references and does not prove
 natural-language assertions.
 
+The required `visual_plan` carries approved 1280 × 720 geometry and
+`structured_objects`. Flow 05 resolves these into `structured_scene`, which is
+the authoritative semantic content and content/layout reference. Fixed fonts and
+geometry render the reference supplied to the image model; they do not overwrite
+model-generated text or establish its final typography. Flow 05 and Flow 06 use
+`full-page-text-v1` to generate complete text-bearing pages. Editable Flow 07
+reconstructs objects against the approved model page and keeps this scene as the
+content authority. Dataset IDs alone do not
+specify a chart, choose columns, or authorize an aggregation. Use explicit objects:
+
+- Chart: `{type:"chart", id, label, x,y,width,height, chart_type:"line"|"bar",
+  dataset_id, category_column, category_label?, value_label?,
+  series:[{column,label?}], row_indices?}`. All series use numeric values and
+  the same verified output unit. Zero is retained; null remains a gap. The
+  category axis preserves row order and is not an inferred time axis. Bar
+  charts include zero in the value axis. No smoothing, guessed conversion,
+  or implicit aggregation occurs.
+- Dataset table: `{type:"table", id, label, x,y,width,height, dataset_id,
+  columns:[column IDs], column_labels?, row_indices?}`. The scene contains
+  semantic rows, column widths and row heights; Flow 07 creates an Office
+  table. Inline `columns` + `rows` tables remain supported. Null displays as
+  `—`; zeros and numeric strings retain their values. Oversized tables fail
+  visibly and require an explicit selection or page revision.
+- Metric: the existing `value` can add
+  `data_ref:{dataset_id,row_index,column}`. The displayed value must equal
+  the selected source cell, optionally with its verified unit.
+- Picture: `{type:"picture", id, label, x,y,width,height, asset_id,
+  fit:"contain"}`. Local frozen JPEG/PNG snapshots are hash checked and
+  embedded as independent pictures. Original dimensions, hash, credit,
+  classification and 4K display scaling remain in the scene. A source image
+  embedded in a Provider reference PNG is still transmitted content: require
+  `provider_reference` permission and include that scope in the exact job review.
+  Local embedding permission alone does not grant Provider use. EXIF rotation other than 1 requires an explicit
+  normalized source before freezing; it is not silently changed.
+- Formula: `{type:"formula", id, label, expression, x,y,width,height}` uses
+  editable Unicode text. It is not a raster equation or automatic calculation;
+  the content role remains responsible for its mathematical correctness.
+
+Unbound declared data/assets produce `dataset-binding-required` or
+`asset-binding-required`, with the ID retained. A placeholder or an unbound
+scene cannot become approvable by removing an issue. Existing approved pages
+require the normal controlled revision to add bindings; the renderer does not
+rewrite locks or infer bindings from prose descriptions.
+
 ## Review Operations
 
 The current allowlist is edit-copy, edit-speaker, set-layout and set-review-status.
@@ -100,7 +148,7 @@ Flow 04 revision authorization, journaled lock invalidation and conservative pag
 reuse after fresh narrative approval. It does not automatically propagate edits
 through existing downstream image/layout/delivery locks.
 Full graphical add/merge/split and locked-revision controls, style-specific text capacity,
-value-level data binding and full material assignment editing remain pending.
+graphical data-binding and full material assignment editing remain pending.
 The generated fishbone is a semantic planning surface, not a final slide.
 
 ## Local Service
@@ -110,3 +158,5 @@ in-memory token; a public shell contains no Run data. Token-protected view and
 operation routes check Host and Origin; no generic filesystem route exists.
 POST bodies are capped, operations are validated, and approval/timeout stops
 the session. An offline review snapshot contains no service token or write API.
+
+Typography follows [the presentation typography contract](../../ppt/references/typography.md): Chinese Microsoft YaHei, English SimHei (黑体) by default. Keep explicit exceptions in the approved style/layout system with a reason; reference font measurements do not override that policy. Short artistic titles need a stated purpose and readable body copy.

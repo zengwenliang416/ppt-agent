@@ -10,6 +10,10 @@ Each asset provides asset_id, workspace-relative path, source, owner, license
 unknown), priority (must-use/recommended/reserve/forbidden), reason and four
 explicit boolean permissions: local_analysis, provider_reference, final_embed,
 external_publish. Rights statements are declarations, not proof of ownership.
+A photo or Logo flattened into a full-page reference PNG still needs
+provider_reference permission before that PNG is sent. final_embed does not
+authorize this use, and a request must not silently omit a required asset when
+permission is missing. Show reference-image scope and hashes in the execution review.
 
 Only files permitted for local analysis are read. The current reader caps each
 file at 16 MiB, rejects symlinks and traversal, and records missing or unavailable
@@ -43,6 +47,10 @@ and output_units. Arbitrary formula evaluation and undeclared derivations are
 rejected. Output rows and input/output hashes are recomputed before validation.
 The fact cutoff must match the locked research plan. Original units stay in
 units; per-column output_units records the converted values' units.
+Optional `column_units` records the original unit of each named column; keys
+must name existing columns. Numeric columns inherit their declared unit, then
+an explicit scale transformation updates that column's `output_units`. A chart
+cannot combine incompatible output units on one value axis.
 
 ## Style, Decision And Freeze
 
@@ -61,3 +69,27 @@ inventory, rights policy, content modules, datasets, coverage, pack and review.
 The normal automatic path records approval_required=false, never user approval.
 Changed upstream locks, source bytes, policies or selected files invalidate the
 freeze. Frozen packages cannot be overwritten by this initial runtime.
+
+## Scoped Provider Reference Amendments
+
+For a newly explicit user decision after freezing, the lead may use
+`ppt/scripts/amend-material-reference.mjs preview|apply WORKSPACE RUN_ID INPUT_JSON`.
+This appends an immutable permission exception; it never rewrites frozen inventory,
+snapshots, rights, source material or existing page approvals. Grants bind a public,
+licensed snapshot and exact page/spec, full-deck plan, attempt ID, HTTPS edits
+endpoint, model, low quality and 1280x720 size. They do not authorize public
+publication, another attempt, highest-quality rendering or a paid request.
+
+Preview input supplies `grants` (asset_id, source_sha256, scope) and
+`before_sources` for the two affected runtime files. Apply wraps the returned
+`proposal` and a real user decision with scope
+`material-provider-reference-amendment`, proposal_hash and the usual approval
+identity/timestamp fields. The reference image descriptor binds the applied
+amendment hash, so the subsequent exact job authorization includes that exception.
+Private, unknown-license, changed or unbound assets remain blocked.
+
+The first code-only update may explicitly retain currently selected, successful,
+text-bearing no-asset jobs. This preserves their original receipts and hashes only
+for read-only validation when every non-amended field still matches. It does not
+adopt legacy visual-layer jobs or authorize replay. Any unrelated code, content,
+reference, transport, upstream or pixel change still fails validation.
