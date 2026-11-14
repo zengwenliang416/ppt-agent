@@ -8,6 +8,7 @@ import tempfile
 from deck_run_state import read_json, write_json, sha256_file, run_writer
 from office_render import renderer_config, fingerprint, export_page, raster_pdf, analyze_pdf
 from ppt_agent_reconstruct import context, inspect_candidate, local_path, require
+from ppt_agent_object_plan import PIPELINE, load_plan
 
 
 HERE = Path(__file__).resolve().parent
@@ -16,14 +17,26 @@ HERE = Path(__file__).resolve().parent
 def basis_for(run, page_id):
     folder, request, digest = context(run, page_id)
     structural = inspect_candidate(run, page_id)
+    object_plan = load_plan(folder, request, digest) if request.get("pipeline_contract") == PIPELINE else None
+    fonts = [object_plan["font_decision"]] if object_plan else [request["font_decision"]]
+    if object_plan:
+        contract = object_plan["render_contract"]
+        for item in [*contract["text_layers"], *contract["structured_scene"].get("texts", []),
+                     *contract["structured_scene"].get("charts", []), *contract["structured_scene"].get("tables", []),
+                     *contract["structured_scene"].get("formulas", [])]:
+            if item.get("font_decision"):
+                fonts.append(item["font_decision"])
+    fonts += [font["latin"] for font in list(fonts) if font.get("latin")]
     basis = {"schema_version": 1, "page_id": request["page_id"], "page_request_sha256": digest,
              "manifest_sha256": structural["manifest_sha256"], "pptx_sha256": structural["pptx_sha256"],
-             "source_sha256": request["source_image_hash"], "font_sha256": request["font_decision"]["hash"],
+             "source_sha256": request["source_image_hash"], "font_sha256": fonts[0]["hash"],
+             "fonts": fonts, "object_plan_sha256": fingerprint(object_plan) if object_plan else None,
              "upstream_lock_hashes": request["upstream_lock_hashes"], "renderer": renderer_config(),
              "synthetic": request.get("selected_version", {}).get("fixture") is True or
                           read_json(Path(run) / "source-provenance.json").get("fixture") is True,
              "code": {name: sha256_file(HERE / name) for name in
                       ("ppt_agent_render.py", "ppt_agent_reconstruct.py", "build_pptx_from_manifest.py",
+                       "native_data_objects.py", "ppt_agent_prepare.py", "ppt_agent_object_plan.py",
                        "ppt_agent_visual_review.py", "validate_pptx.py")}}
     return folder, basis, structural
 

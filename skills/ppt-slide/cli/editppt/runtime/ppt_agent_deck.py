@@ -14,6 +14,7 @@ from deck_run_state import read_json, write_json, sha256_file, run_writer, set_r
 from office_render import fingerprint, export_page, analyze_pdf, raster_pdf
 from ppt_agent_reconstruct import require, local_path
 from ppt_agent_deck_basis import deck_basis
+from ppt_agent_raster_provenance import raster_assets, raster_provenance
 
 
 DECK_CHECKS = ("page_order", "exact_content_and_notes", "visual_continuity", "typography_wrapping",
@@ -69,7 +70,7 @@ def inspect_deck(run, envelope):
     require(receipt.get("basis") == basis and receipt.get("deck_id") == fingerprint(basis) == id and
             fingerprint(receipt) == selection.get("receipt_hash"), "stale-editable-deck")
     expected_files = {"deck.editable.pptx", "deck.pdf", "review.html", "validation.json"}
-    expected_files |= {"pages/" + p["page_id"] + "/" + f for p in basis["pages"] for f in ("source.png", "render.png")}
+    expected_files |= {"pages/" + p["page_id"] + "/" + f for p in basis["pages"] for f in ("source.png", "render.png", "render-4k.png")}
     require(set(receipt["files"]) == expected_files, "invalid-editable-deck-file-set")
     for name, digest in receipt["files"].items():
         require(sha256_file(local_path(output, name)) == digest, "editable-deck-artifact-changed")
@@ -77,7 +78,7 @@ def inspect_deck(run, envelope):
         temp = Path(temporary)
         write_deck(deck, entries, temp / "expected.pptx", notes)
         compare_package(output / "deck.editable.pptx", temp / "expected.pptx")
-        audits = []
+        audits, image_exports = [], []
         for page, entry in zip(basis["pages"], entries):
             audit = analyze_pdf(output / "deck.pdf", entry["manifest"], basis["renderer"], temp,
                                 page["page_index"], len(entries))
@@ -88,12 +89,27 @@ def inspect_deck(run, envelope):
                     "editable-deck-render-evidence-changed")
             if not pixels_equal(png, local_path(run, page["outputs"]["preview"])):
                 audit["issues"].append("assembled-page-differs-from-approved-single-page")
+            image4k = raster_pdf(output / "deck.pdf", basis["renderer"], temp, page["page_index"],
+                                 basis["renderer"]["export_dimensions"])
+            png_hash = sha256_file(image4k)
+            require(png_hash == receipt["files"]["pages/" + page["page_id"] + "/render-4k.png"],
+                    "editable-deck-4k-render-evidence-changed")
+            image_exports.append(page_export(run, page, entry, receipt["files"]["deck.editable.pptx"],
+                                             receipt["files"]["deck.pdf"], png_hash, basis["renderer"]))
             audits.append(audit)
         require(audits == receipt["audits"], "editable-deck-audit-changed")
+        require(image_exports == receipt.get("image_exports"), "editable-deck-4k-lineage-changed")
     require((output / "review.html").read_text() == review_html(receipt), "editable-deck-review-changed")
     expected_validation = technical_validation(receipt)
     require(read_json(output / "validation.json") == expected_validation, "editable-deck-validation-changed")
     return output, receipt
+
+
+def page_export(run, page, entry, pptx_hash, pdf_hash, png_hash, config):
+    folder = local_path(run, "pages/" + page["page_id"])
+    assets = raster_assets(entry["manifest"], folder, read_json(folder / "page_request.json"))
+    return {"page_id": page["page_id"], "file": "pages/" + page["page_id"] + "/render-4k.png",
+            **raster_provenance(pptx_hash, pdf_hash, png_hash, page["page_index"], config, assets)}
 
 
 def technical_validation(receipt):
@@ -119,7 +135,7 @@ def build_deck(run, envelope):
         write_deck(deck, entries, stage / "deck.editable.pptx", notes)
         pdf = export_page(stage / "deck.editable.pptx", basis["renderer"], scratch)
         shutil.copyfile(pdf, stage / "deck.pdf")
-        audits = []
+        audits, image_exports = [], []
         for page, entry in zip(basis["pages"], entries):
             folder = stage / "pages" / page["page_id"]
             folder.mkdir(parents=True)
@@ -129,8 +145,13 @@ def build_deck(run, envelope):
             shutil.copyfile(png, folder / "render.png")
             if not pixels_equal(png, local_path(run, page["outputs"]["preview"])):
                 audit["issues"].append("assembled-page-differs-from-approved-single-page")
+            image4k = raster_pdf(pdf, basis["renderer"], scratch, page["page_index"],
+                                 basis["renderer"]["export_dimensions"])
+            shutil.copyfile(image4k, folder / "render-4k.png")
+            image_exports.append(page_export(run, page, entry, sha256_file(stage / "deck.editable.pptx"),
+                                             sha256_file(pdf), sha256_file(image4k), basis["renderer"]))
             audits.append(audit)
-        receipt = {"schema_version": 1, "deck_id": id, "basis": basis, "audits": audits}
+        receipt = {"schema_version": 1, "deck_id": id, "basis": basis, "audits": audits, "image_exports": image_exports}
         (stage / "review.html").write_text(review_html(receipt), encoding="utf-8")
         write_json(stage / "validation.json", technical_validation(receipt))
         receipt["files"] = {p.relative_to(stage).as_posix(): sha256_file(p) for p in sorted(stage.rglob("*")) if p.is_file()}

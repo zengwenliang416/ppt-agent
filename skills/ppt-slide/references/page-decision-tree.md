@@ -1,18 +1,18 @@
 # Page Object Decisions
 
-Use approved structured content first, the locked composition second, and the final
-image as appearance reference. OCR is not needed to recover already approved text.
+Use approved structured content for exact semantics and the full model image for
+appearance. The fixed-font reference is only a layout seed. OCR is not needed to recover already approved text.
 
 1. Map each copy field, citation, table and data-backed chart to a native object.
-2. Map approved region geometry into source pixel coordinates. Do not infer a new
-   page layout or reduce font sizes to hide overflow.
-3. Reuse approved independent images for photographs, illustrations and textures.
-   Preserve their hashes, bounding boxes, role, crop and permissions.
-4. If an independent image is absent, return a blocking issue to Flow 05/06.
-   No clean-background or asset-sheet generation occurs inside this Skill.
+2. Inspect model typography and geometry, then record them in a hash-bound object
+   plan. Do not silently inherit the fixed reference font or shrink to hide overflow.
+3. Reuse approved photographs and explicitly sourced text-free/separated images
+   for illustrations and textures. Record actual hashes, geometry and provenance.
+4. If an independent image is absent, prepare it through the authorized local or
+   Provider path and record evidence. This Skill does not issue Provider requests.
 5. Build and validate from manifest.json; custom one-off PPTX code is not authority.
 6. Compare the preview against the selected final slide. Missing exact content,
-   source geometry, provenance, fonts or editability blocks page recording.
+   model-reference geometry, provenance, fonts or editability blocks page recording.
 
 A full-slide source raster plus text overlays is forbidden. Native tables, charts
 or equations must not silently become screenshots. The upstream formula rasterizer

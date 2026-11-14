@@ -11,6 +11,8 @@ import zipfile
 from copy import deepcopy
 from pathlib import Path
 
+from native_data_objects import table_xml, chart_frame_xml, write_chart_parts
+
 
 EMU_PER_INCH = 914400
 REL_NS = "http://schemas.openxmlformats.org/package/2006/relationships"
@@ -295,8 +297,12 @@ def normalize_manifest(manifest):
     normalized["text_boxes"] = [
         fit_text_item(normalize_position_item(normalized, item), normalized) for item in normalized.get("text_boxes", [])
     ]
-    for key in ("images", "shapes"):
+    for key in ("images", "shapes", "charts", "tables", "pdf_text_regions"):
         normalized[key] = [normalize_position_item(normalized, item) for item in normalized.get(key, [])]
+    for item in normalized["tables"]:
+        item["column_widths"] = [px_to_inches(normalized, 0, 0, width, 0)["width"] for width in item["column_widths_px"]]
+        item["row_heights"] = [px_to_inches(normalized, 0, 0, 0, height)["height"] for height in item["row_heights_px"]]
+        item["cell_margin"] = px_to_inches(normalized, 0, 0, item["cell_margin_px"], 0)["width"]
     return normalized
 
 
@@ -354,7 +360,7 @@ def text_box_xml(idx, item):
     rotation = item.get("rotation")
     rotation_attr = f' rot="{int(float(rotation) * 60000)}"' if rotation not in (None, "") else ""
     font_size = int(float(item.get("font_size", 18)) * 100)
-    font = xml_text(item.get("font", "PingFang SC"))
+    font = xml_text(item.get("font", "Microsoft YaHei"))
     align = text_alignment(item.get("align", "left"))[0]
     anchor = text_vertical_alignment(item.get("valign", "top"))[0]
     wrap = item.get("wrap", "none")
@@ -365,7 +371,8 @@ def text_box_xml(idx, item):
 
     def run_xml(run):
         run_font_size = int(float(run.get("font_size", item.get("font_size", 18))) * 100)
-        run_font = xml_text(run.get("font", item.get("font", "PingFang SC")))
+        run_font = xml_text(run.get("font", item.get("font", "Microsoft YaHei")))
+        latin_font = xml_text(run.get("latin_font", item.get("latin_font", run.get("font", item.get("font", "SimHei")))))
         run_color = hex_color(run.get("color", item.get("color", "#111111")))
         run_bold = ' b="1"' if run.get("bold", item.get("bold")) else ""
         run_italic = ' i="1"' if run.get("italic", item.get("italic")) else ""
@@ -375,7 +382,7 @@ def text_box_xml(idx, item):
         return (
             f'<a:r><a:rPr lang="zh-CN" sz="{run_font_size}"{run_bold}{run_italic}{run_baseline_attr}>'
             f'<a:solidFill><a:srgbClr val="{run_color}"/></a:solidFill>'
-            f'<a:latin typeface="{run_font}"/><a:ea typeface="{run_font}"/><a:cs typeface="{run_font}"/>'
+            f'<a:latin typeface="{latin_font}"/><a:ea typeface="{run_font}"/><a:cs typeface="{run_font}"/>'
             f'</a:rPr><a:t>{run_text}</a:t></a:r>'
         )
 
@@ -528,15 +535,24 @@ def slide_xml(manifest):
         layered.append((float(item.get("z_index", 200)), rel_index, "image", item, f"rId{rel_index + 1}"))
     for index, item in enumerate(manifest.get("text_boxes", [])):
         layered.append((float(item.get("z_index", 300)), index, "text", item, None))
+    for index, item in enumerate(manifest.get("tables", [])):
+        layered.append((float(item.get("z_index", 250)), index, "table", item, None))
+    for index, item in enumerate(manifest.get("charts", []), 1):
+        layered.append((float(item.get("z_index", 250)), index, "chart", item,
+                        f'rId{len(manifest.get("images", [])) + index + 1}'))
 
     ordered = sorted(layered, key=lambda entry: (entry[0], entry[1]))
     shape_ids = {entry[3]["id"]: next_id + index for index, entry in enumerate(ordered)
-                 if entry[2] == "shape" and entry[3].get("id")}
+                 if entry[3].get("id")}
     for _z_index, _order, kind, item, rel_id in ordered:
         if kind == "shape":
             parts.append(shape_xml(next_id, item, shape_ids))
         elif kind == "image":
             parts.append(image_xml(next_id, rel_id, item))
+        elif kind == "table":
+            parts.append(table_xml(next_id, item))
+        elif kind == "chart":
+            parts.append(chart_frame_xml(next_id, item, rel_id))
         else:
             parts.append(text_box_xml(next_id, item))
         next_id += 1
@@ -554,11 +570,13 @@ def slide_xml(manifest):
 </p:sld>"""
 
 
-def rels_xml(manifest, media_start=1, notes_index=None):
+def rels_xml(manifest, media_start=1, notes_index=None, chart_start=1):
     rels = ['<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>']
     for i, item in enumerate(manifest.get("images", []), start=1):
         target = f"../media/image{media_start + i - 1}{image_ext(item['path'])}"
         rels.append(f'<Relationship Id="rId{i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="{target}"/>')
+    for i, _item in enumerate(manifest.get("charts", []), start=1):
+        rels.append(f'<Relationship Id="rId{len(rels) + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart{chart_start + i - 1}.xml"/>')
     if notes_index is not None:
         rels.append(
             f'<Relationship Id="rId{len(rels) + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesSlide" Target="../notesSlides/notesSlide{notes_index}.xml"/>'
@@ -617,6 +635,9 @@ def content_types_xml(manifests, notes_indices=None):
         "rels": "application/vnd.openxmlformats-package.relationships+xml",
         "xml": "application/xml",
     }
+    chart_count = sum(len(manifest.get("charts", [])) for manifest in manifests)
+    if chart_count:
+        defaults["xlsx"] = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     for manifest in manifests:
         for item in manifest.get("images", []):
             ext = image_ext(item["path"]).lstrip(".")
@@ -632,6 +653,8 @@ def content_types_xml(manifests, notes_indices=None):
     ]
     for i in range(1, len(manifests) + 1):
         overrides.append(f'<Override PartName="/ppt/slides/slide{i}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>')
+    for i in range(1, chart_count + 1):
+        overrides.append(f'<Override PartName="/ppt/charts/chart{i}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>')
     if notes_indices:
         overrides.append('<Override PartName="/ppt/notesMasters/notesMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.notesMaster+xml"/>')
         for i in notes_indices:
@@ -666,7 +689,18 @@ def presentation_rels_xml(slide_count):
     return f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="{REL_NS}">{"".join(rels)}</Relationships>'
 
 
-def write_common_parts(z, slide_count, width, height, notes_count):
+def manifest_theme_fonts(manifest):
+    if manifest.get("theme_fonts"):
+        return manifest["theme_fonts"]
+    text = next(iter(manifest.get("text_boxes", [])), {})
+    return {"chinese_family": text.get("font", "Microsoft YaHei"),
+            "latin_family": text.get("latin_font", text.get("font", "SimHei"))}
+
+
+def write_common_parts(z, slide_count, width, height, notes_count, theme_fonts=None):
+    theme_fonts = theme_fonts or {"chinese_family": "Microsoft YaHei", "latin_family": "SimHei"}
+    chinese_font = xml_text(theme_fonts["chinese_family"])
+    latin_font = xml_text(theme_fonts["latin_family"])
     presentation_format = "Widescreen" if slide_size_type(width, height) == "wide" else "Custom"
     z.writestr("_rels/.rels", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/></Relationships>""")
     z.writestr("docProps/core.xml", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Image to editable PPT</dc:title></cp:coreProperties>""")
@@ -677,7 +711,7 @@ def write_common_parts(z, slide_count, width, height, notes_count):
     z.writestr("ppt/slideMasters/_rels/slideMaster1.xml.rels", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="../theme/theme1.xml"/></Relationships>""")
     z.writestr("ppt/slideLayouts/slideLayout1.xml", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sldLayout xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" type="blank" preserve="1"><p:cSld name="Blank"><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>""")
     z.writestr("ppt/slideLayouts/_rels/slideLayout1.xml.rels", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="../slideMasters/slideMaster1.xml"/></Relationships>""")
-    z.writestr("ppt/theme/theme1.xml", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="ImageToEditablePPT"><a:themeElements><a:clrScheme name="Office"><a:dk1><a:sysClr val="windowText" lastClr="000000"/></a:dk1><a:lt1><a:sysClr val="window" lastClr="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="1F1F1F"/></a:dk2><a:lt2><a:srgbClr val="F8F8F8"/></a:lt2><a:accent1><a:srgbClr val="0F766E"/></a:accent1><a:accent2><a:srgbClr val="E66B00"/></a:accent2><a:accent3><a:srgbClr val="F6D365"/></a:accent3><a:accent4><a:srgbClr val="57C4B8"/></a:accent4><a:accent5><a:srgbClr val="666666"/></a:accent5><a:accent6><a:srgbClr val="111111"/></a:accent6><a:hlink><a:srgbClr val="0563C1"/></a:hlink><a:folHlink><a:srgbClr val="954F72"/></a:folHlink></a:clrScheme><a:fontScheme name="PingFang"><a:majorFont><a:latin typeface="PingFang SC"/><a:ea typeface="PingFang SC"/><a:cs typeface="PingFang SC"/></a:majorFont><a:minorFont><a:latin typeface="PingFang SC"/><a:ea typeface="PingFang SC"/><a:cs typeface="PingFang SC"/></a:minorFont></a:fontScheme><a:fmtScheme name="Office"><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst><a:lnStyleLst><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>""")
+    z.writestr("ppt/theme/theme1.xml", f"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="ImageToEditablePPT"><a:themeElements><a:clrScheme name="Office"><a:dk1><a:sysClr val="windowText" lastClr="000000"/></a:dk1><a:lt1><a:sysClr val="window" lastClr="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="1F1F1F"/></a:dk2><a:lt2><a:srgbClr val="F8F8F8"/></a:lt2><a:accent1><a:srgbClr val="0F766E"/></a:accent1><a:accent2><a:srgbClr val="E66B00"/></a:accent2><a:accent3><a:srgbClr val="F6D365"/></a:accent3><a:accent4><a:srgbClr val="57C4B8"/></a:accent4><a:accent5><a:srgbClr val="666666"/></a:accent5><a:accent6><a:srgbClr val="111111"/></a:accent6><a:hlink><a:srgbClr val="0563C1"/></a:hlink><a:folHlink><a:srgbClr val="954F72"/></a:folHlink></a:clrScheme><a:fontScheme name="Presentation"><a:majorFont><a:latin typeface="{latin_font}"/><a:ea typeface="{chinese_font}"/><a:cs typeface="{chinese_font}"/></a:majorFont><a:minorFont><a:latin typeface="{latin_font}"/><a:ea typeface="{chinese_font}"/><a:cs typeface="{chinese_font}"/></a:minorFont></a:fontScheme><a:fmtScheme name="Office"><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst><a:lnStyleLst><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>""")
     if notes_count:
         z.writestr("ppt/notesMasters/notesMaster1.xml", notes_master_xml())
         z.writestr("ppt/notesMasters/_rels/notesMaster1.xml.rels", notes_master_rels_xml())
@@ -694,9 +728,10 @@ def write_pptx(manifest, out_path, manifest_path):
     media_index = 1
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("[Content_Types].xml", content_types_xml([normalized], [1] if notes_index else []))
-        write_common_parts(z, 1, width, height, int(notes_index is not None))
+        write_common_parts(z, 1, width, height, int(notes_index is not None), manifest_theme_fonts(normalized))
         z.writestr("ppt/slides/slide1.xml", slide_xml(normalized))
         z.writestr("ppt/slides/_rels/slide1.xml.rels", rels_xml(normalized, media_index, notes_index))
+        write_chart_parts(z, normalized.get("charts", []))
         if notes_index is not None:
             z.writestr("ppt/notesSlides/notesSlide1.xml", notes_slide_xml(notes))
             z.writestr("ppt/notesSlides/_rels/notesSlide1.xml.rels", notes_rels_xml(1))
@@ -727,14 +762,17 @@ def write_deck(deck, page_entries, out_path, notes_entries):
     normalized_entries = [{**entry, "manifest": normalize_manifest(entry["manifest"])} for entry in page_entries]
     manifests = [entry["manifest"] for entry in normalized_entries]
     media_index = 1
+    chart_index = 1
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("[Content_Types].xml", content_types_xml(manifests, notes_indices))
-        write_common_parts(z, len(page_entries), width, height, len(notes_by_page))
+        write_common_parts(z, len(page_entries), width, height, len(notes_by_page), manifest_theme_fonts(manifests[0]))
         for slide_index, entry in enumerate(normalized_entries, start=1):
             manifest = entry["manifest"]
             notes_index = slide_index if slide_index in notes_by_page else None
             z.writestr(f"ppt/slides/slide{slide_index}.xml", slide_xml(manifest))
-            z.writestr(f"ppt/slides/_rels/slide{slide_index}.xml.rels", rels_xml(manifest, media_index, notes_index))
+            z.writestr(f"ppt/slides/_rels/slide{slide_index}.xml.rels", rels_xml(manifest, media_index, notes_index, chart_index))
+            write_chart_parts(z, manifest.get("charts", []), chart_index)
+            chart_index += len(manifest.get("charts", []))
             base = Path(entry["manifest_path"]).resolve().parent
             for item in manifest.get("images", []):
                 src = Path(item["path"])
@@ -953,6 +991,53 @@ def render_preview(manifest, manifest_path, out_path):
             return
         draw_content(draw, box_x, box_y)
 
+    def render_table(item):
+        y = item["top"]
+        for r, row in enumerate(item["rows"]):
+            x = item["left"]
+            for c, value in enumerate(row):
+                w, h, margin = item["column_widths"][c], item["row_heights"][r], item["cell_margin"]
+                draw.rectangle((x * scale, y * scale, (x + w) * scale, (y + h) * scale),
+                               fill=item["header_fill"] if r == 0 else item["fill"], outline=item["stroke"])
+                render_text({**item, "left": x + margin, "top": y + margin,
+                             "width": w - 2 * margin, "height": h - 2 * margin, "text": value})
+                x += w
+            y += item["row_heights"][r]
+
+    def render_chart(item):
+        p = px_to_inches(manifest, *item["plot_box_px"])
+        axis, n = item["value_axis"], len(item["category_axis"]["labels"])
+        xpoint = lambda i: (p["left"] + (i + .5 if item["type"] == "bar" else i) /
+                            (n if item["type"] == "bar" else max(1, n - 1)) * p["width"]) * scale
+        ypoint = lambda value: (p["top"] + p["height"] * (1 - (value - axis["min"]) / (axis["max"] - axis["min"]))) * scale
+        draw.rectangle((p["left"] * scale, p["top"] * scale,
+                        (p["left"] + p["width"]) * scale, (p["top"] + p["height"]) * scale), fill=item["fill"])
+        for value in axis["tick_values"]:
+            yp = ypoint(value)
+            draw.line((p["left"] * scale, yp, (p["left"] + p["width"]) * scale, yp), fill=item["grid_color"])
+            render_text({**item, "left": item["left"], "top": yp / scale - .1, "width": p["left"] - item["left"],
+                         "height": .25, "text": format(value, '.12g')})
+        for i in item["category_axis"]["tick_indices"]:
+            render_text({**item, "left": xpoint(i) / scale - .2, "top": p["top"] + p["height"] + .04,
+                         "width": .8, "height": .25, "text": item["category_axis"]["labels"][i]})
+        for s, series in enumerate(item["series"]):
+            chain = []
+            for i, value in enumerate(series["values"]):
+                if value is None:
+                    chain = []
+                    continue
+                xp, yp = xpoint(i), ypoint(value)
+                if item["type"] == "bar":
+                    group = p["width"] * scale / n
+                    bw = group * .72 / len(item["series"])
+                    draw.rectangle((xp - group * .36 + s * bw, min(yp, ypoint(0)),
+                                    xp - group * .36 + (s + 1) * bw, max(yp, ypoint(0))), fill=series["color"])
+                else:
+                    if chain:
+                        draw.line((*chain[-1], xp, yp), fill=series["color"], width=2)
+                    draw.ellipse((xp - 2, yp - 2, xp + 2, yp + 2), fill=series["color"])
+                    chain.append((xp, yp))
+
     layered = []
     for index, item in enumerate(manifest.get("shapes", [])):
         layered.append((float(item.get("z_index", 100)), index, render_shape, item))
@@ -960,6 +1045,9 @@ def render_preview(manifest, manifest_path, out_path):
         layered.append((float(item.get("z_index", 200)), index, render_image, item))
     for index, item in enumerate(manifest.get("text_boxes", [])):
         layered.append((float(item.get("z_index", 300)), index, render_text, item))
+    for key, renderer in (("tables", render_table), ("charts", render_chart)):
+        for index, item in enumerate(manifest.get(key, [])):
+            layered.append((float(item.get("z_index", 250)), index, renderer, item))
     for _z_index, _order, renderer, item in sorted(layered, key=lambda entry: (entry[0], entry[1])):
         renderer(item)
     Path(out_path).parent.mkdir(parents=True, exist_ok=True)

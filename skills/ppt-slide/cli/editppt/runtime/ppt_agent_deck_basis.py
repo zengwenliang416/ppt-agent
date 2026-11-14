@@ -3,7 +3,7 @@ from pathlib import Path
 
 from deck_run_state import read_json, sha256_file, sha256_text
 from ppt_agent_reconstruct import require, local_path
-from ppt_agent_prepare import ASSET_POLICY, request_fields
+from ppt_agent_prepare import ASSET_POLICY, request_fields, speaker_notes
 from prepare_deck_run import WIDE_SLIDE, page_request
 from ppt_agent_visual_review import validate_page
 from office_render import fingerprint, renderer_config
@@ -66,7 +66,8 @@ def deck_basis(run, envelope):
         require(read_json(local_path(folder, "validation.json")) == report, "editable-deck-validation-stale")
         manifest = read_json(local_path(folder, "manifest.json"))
         speaker = upstream["page_spec"].get("speaker", {})
-        text = "\n".join([*speaker.get("points", []), speaker.get("transition", "")]).strip()
+        text = speaker_notes(upstream["page_spec"], upstream.get("render_contract"))
+        require(manifest["speaker_notes"] == text, "editable-deck-native-notes-mismatch")
         notes.append({"page_index": index, "page_id": id, "text": text, "text_sha256": sha256_text(text), "speaker": speaker})
         entries.append({"manifest": manifest, "manifest_path": folder / "manifest.json"})
         summaries.append({"page_id": id, "page_index": index, "request_sha256": job["page_request_sha256"],

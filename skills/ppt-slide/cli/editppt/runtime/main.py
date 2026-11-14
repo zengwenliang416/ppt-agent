@@ -203,7 +203,7 @@ def cmd_page_build(args: argparse.Namespace) -> int:
 
 def cmd_page_reconstruct(args):
     from ppt_agent_reconstruct import reconstruct
-    return print_json(reconstruct(run_dir_from_target(args.run), args.page, args.agent_id))
+    return print_json(reconstruct(run_dir_from_target(args.run), args.page, args.agent_id, args.plan))
 
 
 def cmd_page_render(args):
@@ -283,6 +283,7 @@ def build_parser():
     reconstruct.add_argument("run")
     reconstruct.add_argument("--page", required=True)
     reconstruct.add_argument("--agent-id", required=True)
+    reconstruct.add_argument("--plan", help="Hash-bound object plan measured from the full model page; imports local clean assets.")
     reconstruct.set_defaults(func=cmd_page_reconstruct)
     for name, func in (("render", cmd_page_render), ("review", cmd_page_review), ("approve", cmd_page_approve)):
         sub = page.add_parser(name)

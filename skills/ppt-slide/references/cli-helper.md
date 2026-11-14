@@ -10,7 +10,7 @@ python3 <skill-root>/cli/editppt/cli.py run next EDITABLE_RUN --json
 ```
 
 The public prepare command calls the package-relative Node adapter and revalidates
-the Flow 06 v2 complete-page lock before publishing. It does not publish a Run
+the Flow 06 full-page-text-v1 model-page lock before publishing. It does not publish a Run
 from visual-only images, a forged lock flag, or fixture images.
 Node can be selected with PPT_AGENT_NODE; the renderer dependency path is
 PPT_AGENT_NODE_MODULES. No global CLI install is required for these commands.
@@ -21,7 +21,7 @@ approval:
 ```text
 python3 <skill-root>/scripts/build-page-worker-prompt.py EDITABLE_RUN --page PAGE_ID --out ABSOLUTE_PROMPT
 python3 <skill-root>/cli/editppt/cli.py run dispatch EDITABLE_RUN --page PAGE_ID --agent-id WORKER_ID --prompt-file ABSOLUTE_PROMPT
-python3 <skill-root>/cli/editppt/cli.py page reconstruct EDITABLE_RUN --page PAGE_ID --agent-id WORKER_ID
+python3 <skill-root>/cli/editppt/cli.py page reconstruct EDITABLE_RUN --page PAGE_ID --agent-id WORKER_ID --plan OBJECT_PLAN_JSON
 python3 <skill-root>/cli/editppt/cli.py page render EDITABLE_RUN --page PAGE_ID --agent-id WORKER_ID
 python3 <skill-root>/cli/editppt/cli.py page review EDITABLE_RUN --page PAGE_ID
 python3 <skill-root>/cli/editppt/cli.py page approve EDITABLE_RUN --page PAGE_ID --decision USER_DECISION_FILE

@@ -1,11 +1,12 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
-import { assert, record, hash, readJson, optionalJson, runDirectory, withWriter, failureCode } from '../../_shared/scripts/run-files.mjs';
+import { assert, record, hash, readJson, readBytes, optionalJson, runDirectory, withWriter, failureCode } from '../../_shared/scripts/run-files.mjs';
 import { validDecision } from '../../ppt-research/scripts/research.mjs';
 import { finalContextInWriter, finalPageBasis } from '../../ppt-imagegen/scripts/final-context.mjs';
 import { validateFinalImageLockInWriter } from '../../ppt-imagegen/scripts/final-approval.mjs';
 import { withLayoutReadPass } from '../../ppt-imagegen/scripts/layout-read-pass.mjs';
+import { presentationTypography, inspectReferenceFont } from '../../_shared/scripts/presentation-typography.mjs';
 
 const ownFile = fileURLToPath(import.meta.url);
 const skillRoot = fileURLToPath(new URL('../', import.meta.url));
@@ -33,27 +34,36 @@ export async function editableEnvelopeInWriter(workspace, runId, options = {}) {
       validDecision(finalLock.decision, 'final-image') && finalLock.decision.approve_final_image === true,
       'final-image-lock-approval-required');
     const plan = await readJson(root, 'imagegen/final/render-mode-plan.json');
+    assert(plan.pipeline_contract === 'full-page-text-v1', 'editable-full-page-image-contract-required');
     const ctx = await finalContextInWriter(workspace, runId, plan, options);
     const validated = await validateFinalImageLockInWriter(ctx, options);
     const pages = [];
     for (const selected of validated.lock.pages) {
       const basis = await finalPageBasis(ctx, selected.page_id);
       const composition = await readJson(root, selected.composition_manifest);
-      pages.push({ page_id: selected.page_id, source: path.join(root, selected.standard_image),
+      assert(composition.pipeline_contract === 'full-page-text-v1', 'editable-full-page-image-contract-required');
+      const pictures = [];
+      for (const picture of basis.recipe.structured_scene.pictures ?? []) {
+        // readBytes enforces Run containment and rejects symlink traversal.
+        await readBytes(root, picture.source_file);
+        pictures.push({ ...picture, source: path.join(root, picture.source_file) });
+      }
+      pages.push({ page_id: selected.page_id, pipeline_contract: 'full-page-text-v1', source: path.join(root, selected.standard_image),
         source_hash: selected.standard_image_hash, page_spec: basis.spec,
         composition_recipe: basis.composition.recipe, selected_version: selected,
         render_contract: { schema_version: 1, canvas: basis.recipe.canvas,
+          source_display: basis.recipe.source_display ?? 'show', typography: presentationTypography(basis.system),
           text_layers: composition.content, colors: basis.system.colors,
-          plates: [...basis.recipe.regions, { x: basis.system.margin, y: 612,
-            width: 1280 - 2 * basis.system.margin, height: 60 }],
-          plate_opacity: basis.composition.recipe.plate_opacity,
           structured_objects: basis.composition.recipe.structured_objects,
           structured_scene: basis.recipe.structured_scene,
+          evidence_scene: basis.recipe.evidence_scene ?? basis.recipe.structured_scene,
+          source_evidence: basis.recipe.source_evidence ?? [],
           structured_layer_hash: basis.composition.recipe.structured_layer_hash,
           dataset_ids: basis.recipe.dataset_ids, asset_ids: basis.recipe.asset_ids },
-        visual: { source: path.join(root, selected.visual_image), hash: selected.visual_image_hash, role: 'approved-text-free-visual-layer' },
+        pictures,
+        reference_font_report: await inspectReferenceFont(options.font_file, basis.system.font_family, basis.system),
         font: { family: basis.system.font_family, sizes: basis.system.font_sizes, path: options.font_file,
-          hash: validated.lock.configuration.font_hash } });
+          hash: validated.lock.configuration.font_hash, role: 'layout-reference-only' } });
     }
     const provenance = await readJson(skillRoot, 'source-provenance.json');
     const envelope = { run_id: runId, pages, provenance,

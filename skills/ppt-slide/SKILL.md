@@ -3,8 +3,9 @@ name: ppt-slide
 description: "PPT Agent Flow 07：在 final-image-lock.json 有效后，把批准的页面规格、图层、素材和最高画质图片重建为对象级可编辑 PowerPoint。普通图片/PDF/扫描 PPT 转换不使用此 Skill。"
 ---
 
-用户查看先使用主技能 `ppt/scripts/workbench.mjs build WORKSPACE RUN_ID` 生成的持久总画布；
-需要写回时使用 `serve` 或显式操作包 `apply`。
+用户查看使用主技能 `ppt/scripts/workbench.mjs open WORKSPACE RUN_ID` 的本机总画布并复用会话；
+草稿自动保存到 Run，明确提交经过持久回执和原阶段校验。助手继续前先 `inspect` 读取记录。
+`build` / `export` 和“备份材料”只用于可选离线备份；旧离线记录才用 `capture-material` / `apply-material` 导入。
 查看与审批直接在画布对应节点/页面展开；不要再打开独立研究、风格、布局或重建评审 HTML。
 阶段快照 HTML 仅作为检查证据，交互统一留在总画布。具体交互以 `../ppt/references/workbench.md` 为准。
 
@@ -25,11 +26,12 @@ description: "PPT Agent Flow 07：在 final-image-lock.json 有效后，把批�
 
 入口适配器是 `scripts/prepare-ppt-agent-run.py WORKSPACE RUN_ID --font-file FONT_FILE`。
 它通过包内 Node 验证器核对批准、上游布局锁、当前计划和最终图片。
-当前入口仅接受 Flow 06 v2 的完整页面锁，先重建像素并重验批准，再调用内部构造器
-发布 `editable-ppt/`。视觉层、旧版锁、模拟图片和缺失观察仍阻断。完整页面作为
-source.png，独立视觉层放入 assets/，已批准文案、几何和字体一起传入页面请求。
-`render_contract` 保存最终合成页的精确文字（包括引用）、底板、配色和透明度。
-旧准备 Run 缺少该字段时拒绝重建；不得凭 OCR 或默认颜色补齐。
+当前入口仅接受 `pipeline_contract=full-page-text-v1` 的完整模型页面锁，并重验批准。
+旧视觉层/固定字形合成锁、模拟图片和缺失观察仍阻断；不自动迁移历史 Run。
+含文字整页作为 `source.png` 视觉参考，不导入为背景。`render_contract` 保存批准语义、
+参考稿文字/结构和初始几何；`font_decision` 也是排版参考，不能当成模型字体证据。
+逐页重建必须提供绑定原图及 page_request 哈希的对象计划，按模型画面核对字体、
+字号、位置、层级及独立视觉素材。准确文字、数字、引用继续以批准语义为权威。
 
 ## 重建边界
 
@@ -63,11 +65,14 @@ prepare-ppt-agent-run
 声明本地 claim 后重建。`editppt run record` 和 `finalize` 是状态写入与验证权威，
 不能手写状态文件绕过它们。
 
-当前可执行重建命令是包内 `editppt page reconstruct EDITABLE_RUN --page PAGE_ID
---agent-id OWNER`，必须先完成 dispatch。它消费当前 render_contract 的 shared structured_scene，
-生成固定字号文本、流程/架构节点、原生连接线、指标值和可编辑表格单元格；
-定量数据图表、公式和指定素材组合仍需专门的渲染器，不会静默降级。
-视觉层是独立对象，不使用整页 source.png 充当背景。重复运行不会覆盖已有候选稿。
+当前重建命令是 `editppt page reconstruct EDITABLE_RUN --page PAGE_ID --agent-id OWNER
+--plan OBJECT_PLAN_JSON`，必须先完成 dispatch。对象计划格式见
+[对象重建计划](references/object-reconstruction.md)。它可调整参考稿的几何/字号/颜色、
+逐对象选择核对后的字体；不能改写或漏掉批准文字、表格单元格、图表数据和来源。
+本地构造器生成原生文字、形状、连接线、表格、line/bar 图表、简单公式及独立图片。
+复杂视觉须显式提供去文字背景或分离素材及来源记录；缺素材不能拿整页图叠字替代。
+全原生页面可不含任何位图。重复运行不会覆盖已有候选稿；尚未生成候选时可提供
+修正对象计划，旧计划和独立素材保留在不可变历史中。
 
 验证重新从准备请求构造 Manifest，并逐一比对 PPTX 的解压包成员。结构通过记录为
 `structural_passed:true`，不等于交付通过。当前 `preview.png` 是 Pillow 诊断图，

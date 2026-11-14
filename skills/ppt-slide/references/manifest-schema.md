@@ -16,7 +16,7 @@ This document describes the responsibilities, owners, and current field contract
 ## `deck_manifest.json`
 
 Owner: the internal preparation builder; deck operations read it without replacing
-the preparation basis. Preparation requires Flow 06 v2 complete-page validation;
+the preparation basis. Preparation requires Flow 06 full-page-text-v1 model-page validation;
 see ppt-agent-adapter.md. Current immutable final output paths come from
 editable-ppt-lock.json, not the compatibility deck.output default.
 
@@ -80,7 +80,23 @@ Includes:
 - required outputs
 - user constraints
 - image backend contract
-- render_contract: final-composition text layers, plate boxes/opacity and colors
+- pipeline_contract: full-page-text-v1; model_image_role: visual-reference-only
+- render_contract: approved semantic content and fixed-font layout seed, not model typography
+- render_contract.structured_scene: the same resolved chart, table, picture,
+  formula, shape and text reference geometry sent to the model, including data bindings
+- render_contract.source_evidence: full source IDs, titles, locations and
+  claim/dataset/asset mappings behind the visible compact citations
+- approved_assets: separately hashed original local pictures only; the full model
+  page is never imported as a background. Object-plan independent assets are
+  imported separately with hashes, dimensions and removal/separation provenance.
+- reconstruction_plan_required: true; see object-reconstruction.md. The assistant
+  creates this plan after inspecting the model page; the user reviews visuals in
+  the persistent workbench rather than editing technical JSON.
+
+The reference render_contract contains no legacy `plates` or `plate_opacity`.
+An object plan must explicitly provide `native_plates`: an empty array means no
+native reading plates; other entries carry their own id/box/fill/opacity. The
+builder never derives plates from reference text boxes or removed image overlays.
 
 Must not include:
 
@@ -158,6 +174,8 @@ Must contain:
 - `text_boxes`
 - `shapes`
 - `images`
+- `charts` and `tables` (empty arrays for pages without those native objects)
+- `pdf_text_regions` for native chart labels and table cell contents
 - `asset_provenance`
 - page strategy
 
@@ -172,6 +190,22 @@ Positioned build object requirements:
 - Every `images[]` item must have `box_px`.
 - Every non-line `shapes[]` item must have `box_px`.
 - Every line shape must have `points_px`.
+- Every native `charts[]` item has `box_px`, `plot_box_px`, `type` (`line` or
+  `bar`), full category labels, an explicit value axis, series values and source
+  bindings. Nulls remain missing points; numeric zero remains zero. Chart parts
+  include deterministic embedded XLSX data for editing in Office.
+- Every native `tables[]` item has `box_px`, `column_widths_px`,
+  `row_heights_px`, `cell_margin_px` and all row strings, including units. These
+  become an `a:tbl` in a `p:graphicFrame`, not individual rectangle/text shapes.
+- A simple formula is an editable native text object with
+  `semantic_type:"formula"`; this does not claim OMML equation support.
+- Picture provenance includes source hash/dimensions, unchanged embedded
+  dimensions, displayed 4K dimensions and whether display enlarges the source.
+  A 4K slide raster does not make a lower resolution photograph native 4K.
+
+`speaker_notes` combines approved Chinese speaker notes with the complete
+`source_evidence` map. Preparation, reconstruction, deck assembly and delivery
+must use the same text; a compact citation must never discard the full URL.
 
 `text_inventory` and `visual_inventory` are only inventories; they do not substitute for positioned `text_boxes`, `images`, and `shapes`. The manifest must be sufficient to rebuild the page without reading any custom page script.
 
@@ -296,9 +330,10 @@ The retained upstream formula rasterizer does not prove native equation editabil
 
 Retained for compatibility with page validation. The builder initializes an empty
 jobs array. It does not authorize remote generation or an alternate image backend.
-The adapter imports exactly one hash-bound independent Flow 06 visual layer.
-Additional assets or data renderers remain unsupported. Missing asset records
-block reconstruction rather than invoke an upstream generation path.
+The adapter preserves the full model page as a reference and imports no model
+background implicitly. The object plan supplies hash-bound independent clean
+assets; unsupported or missing asset records block reconstruction instead of
+invoking a second generation backend. All-native pages can contain no raster images.
 
 ## `notes_manifest.json`
 
