@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { assert, record, rejectCredentials, readBytes, failureCode, hash } from './run-files.mjs';
 import { validateVisualPlan } from './page-visual-plan.mjs';
-import { structuredScene } from './structured-scene.mjs';
+import { displayedDesign } from './source-display.mjs';
+import { storyboardScene } from './storyboard-scene.mjs';
 import { validateLayoutSystem } from '../../ppt-imagegen/scripts/layout-tokens.mjs';
 import { runtimeNodeModules } from './runtime-context.mjs';
 
@@ -53,7 +54,9 @@ export function validateWorkbench(input) {
   for (const stage of ['layout', 'final', 'editable']) {
     const previews = input.previews[stage];
     assert(list(previews, 150) && new Set(previews.map(p => p.page_id)).size === previews.length && previews.every(p =>
-      keys(p, ['page_id', 'image', 'note']) && pageIds.has(p.page_id) && safeImage(p.image) && text(p.note ?? '')), 'invalid-workbench-preview');
+      keys(p, ['page_id', 'image', 'note', 'placeholder', 'issues']) && pageIds.has(p.page_id) && safeImage(p.image) && text(p.note ?? '') &&
+      (p.placeholder === undefined || stage === 'layout' && p.placeholder === true) &&
+      (p.issues === undefined || list(p.issues, 100) && p.issues.every(i => text(i)))), 'invalid-workbench-preview');
   }
   assert(list(input.deliverables, 8) && input.deliverables.every(f => keys(f, ['title', 'kind', 'reference']) && required(f.title, 160) && required(f.kind, 30) && text(f.reference ?? '', 500)), 'invalid-workbench-deliverables');
   if (input.intake !== undefined) {
@@ -72,24 +75,31 @@ export function validateWorkbench(input) {
     }
   }
   assert(!/(?:\/(?:Users|Volumes|private|home)\/|[A-Za-z]:\\)/.test(JSON.stringify(input)), 'workbench-private-path-forbidden');
-  if (input.runtime) assert(keys(input.runtime, ['brief_status', 'run_id', 'snapshot_hash', 'narrative_locked', 'style_locked', 'reviews', 'feedback', 'stage']) &&
+  if (input.runtime) assert(keys(input.runtime, ['brief_status', 'run_id', 'snapshot_hash', 'narrative_locked', 'style_locked', 'reviews', 'feedback', 'stage', 'layout_calibration_page_ids']) &&
     (input.runtime.brief_status===undefined||['待填写','待确认','已确认'].includes(input.runtime.brief_status)) && id(input.runtime.run_id) && /^[a-f0-9]{64}$/.test(input.runtime.snapshot_hash) && !input.demo &&
     typeof input.runtime.narrative_locked === 'boolean' && typeof input.runtime.style_locked === 'boolean' &&
+    (input.runtime.layout_calibration_page_ids === undefined || list(input.runtime.layout_calibration_page_ids, 3) &&
+      input.runtime.layout_calibration_page_ids.length === 3 && new Set(input.runtime.layout_calibration_page_ids).size === 3 &&
+      input.runtime.layout_calibration_page_ids.every(value => pageIds.has(value))) &&
     list(input.runtime.reviews, 10) && list(input.runtime.feedback, 1000) && text(input.runtime.stage), 'invalid-workbench-runtime');
   return structuredClone(input);
 }
 
 export async function renderWorkbench(input, { assetRoot, live = false, material = null } = {}) {
   const model = validateWorkbench(input);
-  for(const page of model.chapters.flatMap(c=>c.pages))if(page.visual_plan)
-    page.structured_scene=structuredScene(page.visual_plan.structured_objects,page.layout_system);
+  for(const page of model.chapters.flatMap(c=>c.pages))if(page.visual_plan){
+    // validateWorkbench cloned and validated the canonical design above. Project
+    // only this render copy, before thumbnails and their structured scenes consume it.
+    page.visual_plan=displayedDesign(page.visual_plan);
+    page.structured_scene=storyboardScene(page.visual_plan.structured_objects,page.layout_system);
+  }
   model.structure_hash = hash(model.chapters.map(chapter => ({ id: chapter.id, title: chapter.title, summary: chapter.summary ?? '', pages: chapter.pages.map(page => ({ id: page.id, title: page.title, summary: page.summary ?? '' })) })));
   if (model.runtime) model.structure_hash = model.runtime.snapshot_hash;
   if (live) { assert(model.runtime, 'live-workbench-requires-run'); model.live = true; }
   if (material) {
     assert(model.runtime && /^[a-f0-9]{64}$/.test(material.id), 'material-workbench-requires-run');
     rejectCredentials(material);
-    model.material = { id: material.id, reviews: material.reviews, receipts: material.receipts, ...(material.canonical_path ? { canonical_path: material.canonical_path } : {}) };
+    model.material = { id: material.id, reviews: material.reviews, request_scopes: material.request_scopes ?? {}, receipts: material.receipts, state_hash: material.state_hash ?? hash(material.state ?? null), ...(material.font_report ? { font_report: material.font_report } : {}), ...(material.canonical_path ? { canonical_path: material.canonical_path } : {}) };
   }
   const media = [...model.styles, ...model.chapters.flatMap(c => c.pages), ...Object.values(model.previews).flat()];
   const reviewMedia = new Map();
@@ -99,7 +109,7 @@ export async function renderWorkbench(input, { assetRoot, live = false, material
   }
   media.push(...reviewMedia.values());
   let total = 0;
-  const loaded = new Map(), hashes = new Map();
+  const loaded = new Map(), hashes = new Map(), contentFiles = new Map(), aliases = {};
   for (const item of media) {
     if (!item.image) continue;
     assert(assetRoot, 'workbench-asset-root-required');
@@ -109,16 +119,26 @@ export async function renderWorkbench(input, { assetRoot, live = false, material
       const jpg = bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255;
       const webp = bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP';
       assert(png || jpg || webp, 'workbench-raster-required');
+      const contentHash = crypto.createHash('sha256').update(bytes).digest('hex');
+      hashes.set(item.image, contentHash);
+      if (material && contentFiles.has(contentHash)) {
+        aliases[item.image] = contentFiles.get(contentHash);
+        loaded.set(item.image, loaded.get(aliases[item.image]));
+        if (item.page_id) item.image_hash = contentHash;
+        continue;
+      }
+      contentFiles.set(contentHash, item.image);
       let preview=bytes,mime=png?'png':jpg?'jpeg':'webp';
       if(material && bytes.length>256*1024){
         const modules=runtimeNodeModules();assert(modules,'material-image-runtime-required');
         const sharp=createRequire(path.join(modules,'.material-preview.cjs'))('sharp');
-        preview=await sharp(bytes,{limitInputPixels:80_000_000}).resize({width:1600,height:1000,fit:'inside',withoutEnlargement:true}).png({palette:true,quality:85,effort:3}).toBuffer();
+        // Palette quantization is disproportionately expensive for model images.
+        // Try a fast lossless preview, then the existing bounded JPEG fallback.
+        preview=await sharp(bytes,{limitInputPixels:80_000_000}).resize({width:1600,height:1000,fit:'inside',withoutEnlargement:true}).png({compressionLevel:1}).toBuffer();
         if(preview.length>512*1024){preview=await sharp(bytes,{limitInputPixels:80_000_000}).resize({width:1600,height:1000,fit:'inside',withoutEnlargement:true}).flatten({background:'#ffffff'}).jpeg({quality:85}).toBuffer();mime='jpeg';}
         else mime='png';
       }
       loaded.set(item.image, live && !material ? '/artifact/' + item.image.split('/').map(encodeURIComponent).join('/') : 'data:image/' + mime + ';base64,' + preview.toString('base64'));
-      hashes.set(item.image, crypto.createHash('sha256').update(bytes).digest('hex'));
       if(material){total+=loaded.get(item.image).length;assert(total<=48*1024*1024,'workbench-media-too-large');}
     }
     // Repeated images are repeated in the inline JSON too; cap the actual payload.
@@ -127,7 +147,7 @@ export async function renderWorkbench(input, { assetRoot, live = false, material
     if (item.page_id) item.image_hash = hashes.get(item.image);
     if(!material)item.image = loaded.get(item.image);
   }
-  if(material) model.material.media = Object.fromEntries(loaded);
+  if(material) { model.material.media = Object.fromEntries([...loaded].filter(([file]) => !Object.hasOwn(aliases, file))); model.material.media_aliases = aliases; }
   const session = material ? material.state ?? { schema_version: 1, run_id: model.runtime.run_id, material_id: material.id, updated_at: '1970-01-01T00:00:00.000Z', drafts: {}, submission: null } : null;
   const json = value => JSON.stringify(value).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
   const replacements = {
