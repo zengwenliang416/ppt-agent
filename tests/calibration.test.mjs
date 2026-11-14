@@ -77,7 +77,7 @@ test('missing pages and incomplete, stale or failed observations stop calibratio
   await review(c, page.page_id, 'glyph_coverage');
   await assert.rejects(record(c, full), /stale-calibration-operation/);
   await assert.rejects(review(c, page.page_id), /failed-review-requires-new-composition/);
-  const revised = await composeLayoutPage(c.workspace, c.runId, { ...c.inputs[page.page_id], settings: { plate_opacity: 0.7 } }, c.options);
+  const revised = await composeLayoutPage(c.workspace, c.runId, { visual_input: await c.generate(page.page_id, 'revision-07') }, c.options);
   const stale = await inspect(c);
   assert.notEqual(revised.composition_hash, page.composition_hash);
   assert.equal(stale.pages[0].review_status, 'unreviewed-or-stale');
@@ -97,14 +97,14 @@ test('page issues require a changed target and become open again after further r
   assert(blocked.issues.includes('open-annotation:contrast'));
   await assert.rejects(record(c, op(blocked, 'resolve-issue', 'contrast', { target_hash: blocked.pages[0].composition_hash,
     evidence_ref: 'synthetic:no-change' })), /issue-resolution-requires-new-composition/);
-  await composeLayoutPage(c.workspace, c.runId, { ...c.inputs[id], settings: { plate_opacity: 0.8 } }, c.options);
+  await composeLayoutPage(c.workspace, c.runId, { visual_input: await c.generate(id, 'revision-08') }, c.options);
   const changed = await inspect(c);
   await assert.rejects(record(c, op(changed, 'resolve-issue', 'contrast', { target_hash: s.pages[0].composition_hash,
     evidence_ref: 'synthetic:wrong-version' })), /issue-resolution-requires-new-composition/);
   await record(c, op(changed, 'resolve-issue', 'contrast', { target_hash: changed.pages[0].composition_hash, evidence_ref: 'synthetic:recheck' }));
   await review(c, id);
   assert.equal((await inspect(c)).ready, true);
-  await composeLayoutPage(c.workspace, c.runId, { ...c.inputs[id], settings: { plate_opacity: 0.6 } }, c.options);
+  await composeLayoutPage(c.workspace, c.runId, { visual_input: await c.generate(id, 'revision-06') }, c.options);
   const newer = await inspect(c);
   assert.equal(newer.annotations[0].current_status, 'open');
   assert(newer.issues.includes('open-annotation:contrast'));
@@ -115,7 +115,7 @@ test('deck issues bind the three-page selection; suggestions remain visible and 
   await record(c, op(await reviewAll(c), 'add-issue', 'deck', issue('optional', 'suggestion')));
   assert.equal((await inspect(c)).ready, true);
   await record(c, op(await inspect(c), 'add-issue', 'deck', issue('rhythm')));
-  await composeLayoutPage(c.workspace, c.runId, { ...c.inputs[id], settings: { plate_opacity: 0.8 } }, c.options);
+  await composeLayoutPage(c.workspace, c.runId, { visual_input: await c.generate(id, 'revision-08') }, c.options);
   const s = await inspect(c);
   await record(c, op(s, 'resolve-issue', 'rhythm', { target_hash: s.basis.selection_hash, evidence_ref: 'synthetic:deck-recheck' }));
   await review(c, id);
@@ -138,7 +138,7 @@ test('approval locks exact three-page evidence while allowing read-only replay a
   assert.equal((await validateLayoutCalibration(c.workspace, c.runId, c.options)).valid, true);
   assert.equal((await inspectCheckpoint(c.workspace, c.runId)).next_step, 'validate-layout-calibration');
   assert.equal((await validateLayoutComposition(c.workspace, c.runId, c.inputs[id], c.options)).valid, true);
-  assert.equal((await inspectLayoutVisual(c.workspace, c.runId, c.inputs[id].visual_input, c.options)).status, 'visual_layer_saved');
+  assert.equal((await inspectLayoutVisual(c.workspace, c.runId, c.inputs[id].visual_input, c.options)).status, 'model_page_saved');
   await assert.rejects(review(c, id), /calibration-revision-required/);
   await assert.rejects(composeLayoutPage(c.workspace, c.runId, c.inputs[id], c.options), /calibration-revision-required/);
   await assert.rejects(prepareLayoutCalibration(c.workspace, c.runId, system, c.options), /calibration-revision-required/);

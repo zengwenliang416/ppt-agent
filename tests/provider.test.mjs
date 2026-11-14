@@ -6,8 +6,9 @@ import path from 'node:path';
 import { hash } from '../skills/_shared/scripts/run-files.mjs';
 import { layoutFixture, system } from './fixtures/layout.mjs';
 import { prepareLayoutCalibration } from '../skills/ppt-imagegen/scripts/layout-preview.mjs';
-import { providerEndpoint, loadImageDecoder, sendGeneration, inspectProviderImage, decodeProviderImage,
+import { providerEndpoint, bytesHash, loadImageDecoder, sendGeneration, inspectProviderImage, decodeProviderImage,
   normalizeNearAspect, nearAspectPolicy, aspectRelativeError } from '../skills/ppt-imagegen/scripts/images-provider.mjs';
+import { composeLayoutPage } from '../skills/ppt-imagegen/scripts/layout-compose.mjs';
 import { planLayoutVisual, executeLayoutVisual, inspectLayoutVisual, recoverLayoutVisual } from '../skills/ppt-imagegen/scripts/layout-visual.mjs';
 
 const options = { node_modules: process.env.PPT_AGENT_NODE_MODULES, font_file: process.env.PPT_AGENT_TEST_FONT, fixture: true,
@@ -17,7 +18,12 @@ async function server(t, handle) {
   const calls = [];
   const instance = http.createServer(async (req, res) => {
     const chunks = []; for await (const chunk of req) chunks.push(chunk);
-    calls.push({ path: req.url, headers: req.headers, body: JSON.parse(Buffer.concat(chunks).toString() || '{}') });
+    const bytes = Buffer.concat(chunks);
+    const multipart = (req.headers['content-type'] ?? '').startsWith('multipart/form-data');
+    const data = multipart ? await new Request('http://127.0.0.1', {method:'POST',headers:req.headers,body:bytes}).formData() : null;
+    const body = multipart ? Object.fromEntries([...data.entries()].filter(([key]) => key !== 'image[]').map(([key,value]) => [key,key==='n'?Number(value):value])) : JSON.parse(bytes.toString() || '{}');
+    const images = multipart ? await Promise.all(data.getAll('image[]').map(async f => ({name:f.name,type:f.type,bytes:Buffer.from(await f.arrayBuffer())}))) : [];
+    calls.push({ path: req.url, headers: req.headers, body, images });
     await handle(req, res, calls.length);
   });
   await new Promise(resolve => instance.listen(0, '127.0.0.1', resolve));
@@ -27,8 +33,8 @@ async function server(t, handle) {
 async function image(sharp, width = 1280, height = 720) {
   return sharp({ create: { width, height, channels: 3, background: '#d9e7de' } }).png().toBuffer();
 }
-async function fixture(t, handle) {
-  const c = await layoutFixture(t);
+async function fixture(t, handle, prepareDesigns = () => {}) {
+  const c = await layoutFixture(t, () => {}, async () => {}, prepareDesigns);
   const prepared = await prepareLayoutCalibration(c.workspace, c.runId, system, options);
   const endpoint = await server(t, handle);
   const input = { page_id: prepared.calibration.page_ids[0], attempt_id: 'initial', visual_direction: 'Synthetic quiet background', max_cost: 1,
@@ -89,7 +95,11 @@ test('job planning binds prompt, exact destination and limits without dispatchin
   assert.equal(c.endpoint.calls.length, 0);
   assert.equal(planned.job.payload.quality, 'low');
   assert.equal(planned.job.payload.n, 1);
-  assert(!JSON.stringify(planned.job).includes(c.pages[0].copy.body));
+  assert(JSON.stringify(planned.job).includes(c.pages[0].copy.body));
+  assert.equal(planned.job.pipeline_contract, 'full-page-text-v1');
+  assert.equal(planned.job.request.render_mode, 'full-slide');
+  assert.equal(planned.job.reference_images.length, 1);
+  assert.equal(planned.job.data_scope, 'full-page-content-layout-and-reference-image');
   assert(!JSON.stringify(planned).includes(options.env.PPT_AGENT_IMAGE_API_KEY));
   await assert.rejects(execute(c, { ...authorization(planned), max_requests: 2 }), /exact-visual-execution/);
   await assert.rejects(execute(c, { ...authorization(planned), job_hash: hash('stale') }), /exact-visual-execution/);
@@ -113,7 +123,7 @@ test('unknown Provider pricing requires an explicit single-request cost acknowle
   await assert.rejects(execute(c, authorization(planned)), /exact-visual-execution/);
   assert.equal(c.endpoint.calls.length, 0);
   const result = await execute(c, { ...authorization(planned), acknowledge_unknown_cost: true });
-  assert.equal(result.status, 'visual_layer_saved');
+  assert.equal(result.status, 'model_page_saved');
   assert.equal(c.endpoint.calls.length, 1);
 });
 
@@ -125,6 +135,11 @@ test('single authorized generation decodes bytes, preserves original and reuses 
   assert.equal(c.endpoint.calls.length, 1);
   assert.equal(c.endpoint.calls[0].headers.authorization, undefined);
   assert.deepEqual(c.endpoint.calls[0].body, planned.job.payload);
+  assert.equal(c.endpoint.calls[0].path, '/v1/images/edits');
+  assert.equal(c.endpoint.calls[0].images.length, 1);
+  assert.equal(c.endpoint.calls[0].images[0].type, 'image/png');
+  assert.equal(bytesHash(c.endpoint.calls[0].images[0].bytes), planned.job.reference_images[0].sha256);
+  assert.deepEqual(c.endpoint.calls[0].images[0].bytes, await fs.readFile(path.join(c.root, planned.job.reference_images[0].path)));
   assert.equal(result.receipt.decoded, true);
   assert.equal(result.receipt.fixture, true);
   assert.equal(result.receipt.provider_executed, false);
@@ -132,7 +147,7 @@ test('single authorized generation decodes bytes, preserves original and reuses 
   assert.equal(result.receipt.layout_approved, false);
   assert.deepEqual(result.receipt.decoded_dimensions, { width: 1280, height: 720 });
   assert.equal((await execute(c, approval)).reused, true);
-  assert.equal((await inspectLayoutVisual(c.workspace, c.runId, c.input, options)).status, 'visual_layer_saved');
+  assert.equal((await inspectLayoutVisual(c.workspace, c.runId, c.input, options)).status, 'model_page_saved');
   assert.equal(c.endpoint.calls.length, 1);
   const folder = path.dirname(result.image);
   assert.deepEqual(await fs.readFile(path.join(folder, 'original-image.bin')), png);
@@ -209,7 +224,7 @@ test('near-16:9 Provider output becomes a reviewable exact-size derivative witho
   const output = await loadImageDecoder(options.node_modules)(result.image).metadata();
   assert.deepEqual({ width: output.width, height: output.height }, { width: 1280, height: 720 });
   await assert.rejects(fs.stat(path.join(folder, 'response-diagnostic.json')), { code: 'ENOENT' });
-  assert.equal((await inspectLayoutVisual(c.workspace, c.runId, c.input, options)).status, 'visual_layer_saved');
+  assert.equal((await inspectLayoutVisual(c.workspace, c.runId, c.input, options)).status, 'model_page_saved');
   assert.equal((await execute(c, approval)).reused, true);
   assert.equal(c.endpoint.calls.length, 1);
 });
@@ -224,7 +239,7 @@ test('offline recovery adopts quarantined near-aspect evidence without a Provide
       cost_per_image: 1, pricing_ref: 'synthetic-source-price', evidence_ref: 'synthetic-source-evidence' },
     provider: { base_url: 'https://example.invalid/v1', timeout_ms: 120000 } };
   const sourcePlan = await planLayoutVisual(c.workspace, c.runId, sourceInput, runOptions);
-  const sourceJob = { ...sourcePlan.job, fixture: false, endpoint: 'https://example.invalid/v1/images/generations' };
+  const sourceJob = { ...sourcePlan.job, fixture: false, endpoint: 'https://example.invalid/v1/images/edits' };
   const sourceHash = hash(sourceJob);
   const sourceFolder = path.join(c.root, 'imagegen/layout/visual-jobs', sourceHash);
   const sharp = loadImageDecoder(options.node_modules);
@@ -254,7 +269,7 @@ test('offline recovery adopts quarantined near-aspect evidence without a Provide
   assert.equal(result.recovered, true);
   assert.equal(result.receipt.aspect_normalized, true);
   assert.deepEqual(result.receipt.normalized_dimensions, { width: 1536, height: 864 });
-  assert.equal((await inspectLayoutVisual(c.workspace, c.runId, recoveryInput, runOptions)).status, 'visual_layer_saved');
+  assert.equal((await inspectLayoutVisual(c.workspace, c.runId, recoveryInput, runOptions)).status, 'model_page_saved');
   assert.equal((await recoverLayoutVisual(c.workspace, c.runId, recoveryInput, decision, runOptions)).reused, true);
   await assert.rejects(executeLayoutVisual(c.workspace, c.runId, recoveryInput, decision, runOptions), /offline-recovery-use-recover-command/);
 });
@@ -280,7 +295,7 @@ test('non-16:9 Provider output is quarantined with measured dimensions and canno
   assert.deepEqual(await fs.readFile(path.join(folder, 'original-image.bin')), png);
   assert((await fs.stat(path.join(folder, 'unapproved-preview.png'))).size > 0);
   await assert.rejects(fs.stat(path.join(folder, 'receipt.json')), { code: 'ENOENT' });
-  await assert.rejects(fs.stat(path.join(folder, 'visual-layer.png')), { code: 'ENOENT' });
+  await assert.rejects(fs.stat(path.join(folder, 'model-page.png')), { code: 'ENOENT' });
   const inspected = await inspectLayoutVisual(c.workspace, c.runId, c.input, options);
   assert.equal(inspected.status, 'requires-review');
   assert.equal(inspected.reason, 'provider-image-not-16x9');
@@ -372,4 +387,42 @@ test('receipt flags cannot hide dimension mismatch even when receipt and state h
   await fs.writeFile(path.join(folder, 'state.json'), JSON.stringify(state));
   await assert.rejects(inspectLayoutVisual(c.workspace, c.runId, c.input, options), /invalid-visual-receipt-semantics/);
   assert.equal(c.endpoint.calls.length, 1);
+});
+
+
+test('tampered immutable reference images block replan and execution without overwriting evidence', integration, async t => {
+  const c = await fixture(t, (_req,res)=>res.end('{}'));
+  const planned = await plan(c),file = path.join(c.root,planned.job.reference_images[0].path);
+  await fs.writeFile(file,'tampered reference evidence');
+  await assert.rejects(plan(c), /reference-image-changed/);
+  await assert.rejects(execute(c,authorization(planned)), /reference-image-changed/);
+  assert.equal(await fs.readFile(file,'utf8'),'tampered reference evidence');
+  assert.equal(c.endpoint.calls.length,0);
+  await assert.rejects(fs.stat(path.join(c.root,'imagegen/layout/visual-jobs',planned.job_hash,'state.json')), {code:'ENOENT'});
+});
+
+
+test('full-page edits transmit exact Chinese copy, numbers, citations and resolved table with a clean reference image', integration, async t => {
+  const sharp=loadImageDecoder(options.node_modules), png=await image(sharp);
+  const c=await fixture(t,(_req,res)=>{res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify({data:[{b64_json:png.toString('base64')}]}));},pages=>{
+    for(const p of pages)p.visual_plan.structured_objects=[{type:'table',id:'metrics',label:'示例统计（非业务数据）',x:720,y:300,width:500,height:210,
+      columns:['指标','数值'],rows:[['飞行次数','72'],['累计距离','17.0 千米']]}];
+  });
+  const planned=await plan(c), body=planned.job.payload.prompt;
+  assert(body.includes(c.pages[0].copy.title));assert(body.includes(c.pages[0].copy.body));
+  assert(body.includes('飞行次数')&&body.includes('17.0 千米'));
+  assert(body.includes(planned.job.content_manifest.citations[0]));
+  assert.doesNotMatch(body,/Do not generate any text|composited locally|never draw their labels/);
+  const ref=planned.job.reference_images[0],prep=c.prepared.pages.find(p=>p.page_id===c.input.page_id);
+  assert.notDeepEqual(await fs.readFile(path.join(c.root,ref.path)),await fs.readFile(path.join(c.root,prep.files.composite)));
+  const generated=await execute(c,authorization(planned));
+  assert.equal(bytesHash(c.endpoint.calls[0].images[0].bytes),ref.sha256);
+  const before=JSON.stringify(c.pages[0].copy),composed=await composeLayoutPage(c.workspace,c.runId,{visual_input:c.input},options);
+  const manifest=JSON.parse(await fs.readFile(path.join(path.dirname(composed.image),'manifest.json')));
+  assert.equal(manifest.hashes.composite,manifest.hashes.visual);
+  assert.equal(JSON.stringify(manifest.recipe.copy),before);
+  assert.equal(manifest.recipe.content_manifest.structured_scene.tables[0].rows[2][1],'17.0 千米');
+  assert(composed.issues.includes('full-page-content-review-required'));
+  assert.equal(composed.layout_approved,false);
+  assert.equal(generated.receipt.pipeline_contract,'full-page-text-v1');
 });

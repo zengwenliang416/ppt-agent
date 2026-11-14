@@ -11,12 +11,21 @@ import { previewJs } from '../skills/ppt/scripts/delivery-view.mjs';
 import { deliveryCommand } from '../skills/_shared/scripts/deliver-deck.mjs';
 
 // Internal byte fixtures exercise packaging only, not upstream approval or PPTX validity.
+// A synthetic IHDR envelope is sufficient here: real decoding is covered by
+// the Office tests, and the public delivery entry first revalidates Flow 07.
+const synthetic4k = Buffer.alloc(32);
+Buffer.from([137,80,78,71,13,10,26,10]).copy(synthetic4k);
+synthetic4k.write('IHDR',12); synthetic4k.writeUInt32BE(3840,16); synthetic4k.writeUInt32BE(2160,20);
+const bytesHash = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 const source = () => ({ run_id: 'sample', upstream: { editable_lock_hash: 'a'.repeat(64) }, runtime_hash: 'b'.repeat(64),
   pptx: Buffer.from('synthetic-pptx'), pdf: Buffer.from('synthetic-pdf'), pdf_provenance: { converter: 'synthetic' },
-  pages: ['p01', 'p02'].map(id => ({ page_id: id, title: '<script>alert("x")</script>',
+  pages: ['p01', 'p02'].map((id,index) => ({ page_id: id, title: '<script>alert("x")</script>',
     speaker: { points: ['A ``` fenced note'], transition: 'Next', seconds: 30, caveats: ['Keep exact'] },
-    notes: 'A ``` fenced note\nNext', preview: Buffer.from('editable-' + id), image_4k: Buffer.from('final-' + id),
-    image_provenance: { quality: 'UPSCALED_4K', dimensions: { width: 3840, height: 2160 } } })) });
+    notes: 'A ``` fenced note\nNext', preview: Buffer.from('editable-' + id), image_4k: synthetic4k,
+    image_provenance: { quality: 'PPTX_RENDERED_4K', dimensions: { width: 3840, height: 2160 }, page_index:index+1,
+      lineage:'approved-editable-pptx-to-office-pdf-to-poppler-png',
+      pptx_sha256:bytesHash(Buffer.from('synthetic-pptx')),pdf_sha256:bytesHash(Buffer.from('synthetic-pdf')),
+      output_sha256:bytesHash(synthetic4k),raster_assets:[{id:'photo',source_dimensions:{width:1920,height:1080},sampling:'upscaled'}] } })) });
 async function fixture(t) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ppt-delivery-'));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
@@ -54,8 +63,22 @@ test('optional PDF and 4K are byte-preserving derivatives with honest provenance
   assert.deepEqual(await fs.readFile(path.join(staged.directory, 'deck.pdf')), source().pdf);
   const images = await readJson(staged.directory, '4k-images-manifest.json');
   assert.equal(images.images.length, 2);
-  assert(images.images.every(i => i.quality === 'UPSCALED_4K' && i.input_hash === i.output_hash));
+  assert(images.images.every(i => i.quality === 'PPTX_RENDERED_4K' && i.input_hash === bytesHash(source().pptx) &&
+    i.pdf_hash === bytesHash(source().pdf) && i.raster_assets[0].source_dimensions.width === 1920));
   assert.deepEqual(await fs.readFile(path.join(staged.directory, '4k-images/p01.png')), source().pages[0].image_4k);
+});
+
+test('4K rejects upstream image substitution, wrong deck lineage, page mapping and pixel dimensions', () => {
+  const request = normalizeDeliveryRequest({title:'Test',request_ref:'synthetic',images_4k:true});
+  for(const mutate of [
+    src=>{src.pages[0].image_provenance.quality='NATIVE_4K';},
+    src=>{src.pages[0].image_provenance.pptx_sha256='0'.repeat(64);},
+    src=>{src.pages[0].image_provenance.pdf_sha256='0'.repeat(64);},
+    src=>{src.pages[0].image_provenance.page_index=2;},
+  ]) {const src=source();mutate(src);assert.throws(()=>packageContent(request,src),/editable-4k-lineage-required/);}
+  const src=source();src.pages[0].image_4k=Buffer.from(synthetic4k);src.pages[0].image_4k.writeUInt32BE(1920,16);
+  src.pages[0].image_provenance.output_sha256=bytesHash(src.pages[0].image_4k);
+  assert.throws(()=>packageContent(request,src),/4k-dimensions-mismatch/);
 });
 
 test('delivery request rejects private paths, secrets, archive, and unsafe names', () => {

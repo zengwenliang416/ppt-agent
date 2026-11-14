@@ -125,10 +125,13 @@ test('material: unavailable browser storage is visible, saved HTML still restore
   assert.deepEqual(c.errors, []); await other.close();
 });
 
-test('material: an existing served page remains reviewable after shutdown and saves a service-free copy', async t => {
+test('material: a loaded stage remains reviewable after shutdown and saves a service-free copy', async t => {
   const c = await setup(t); await c.context.setOffline(false);
   const server = await startWorkbench(c); t.after(server.close);
   await c.page.goto(server.url); await c.page.locator('#canvas-review-open').waitFor();
+  await c.page.locator('#canvas-review-open').click();
+  await c.page.locator('[data-approve]').waitFor();
+  await c.page.locator('#canvas-review-close').click();
   await server.close(); await c.page.locator('#canvas-review-open').click();
   await c.page.locator('[data-approve]').waitFor();
   await c.page.getByText('事实与依据', {exact:true}).click();
@@ -196,19 +199,24 @@ test('confirmation redesign: one named entry, optional note, cancel preservation
   assert.deepEqual(c.errors,[]);assert.deepEqual(c.network,[]);
 });
 
-test('confirmation redesign: failed request preserves one composer; explicit empty-note retry succeeds without another approval',async t=>{
+test('confirmation redesign: response without a receipt remains unknown and cannot be retried; an empty note is valid on a fresh explicit approval',async t=>{
   const c=await setup(t);await c.context.setOffline(false);const server=await startWorkbench(c);t.after(server.close);
   const page=c.page;await page.goto(server.url);await page.locator('#canvas-review-open').click();await page.locator('[data-approve]').click();
   for(const box of await page.locator('#canvas-review input[type=checkbox]').all())await box.check();
-  let calls=0;await page.route('**/operation',async route=>{calls++;if(calls===1)await route.fulfill({status:409,contentType:'application/json',body:JSON.stringify({error:'canvas-review-not-ready'})});else await route.continue();});
-  await page.getByRole('button',{name:'提交确认',exact:true}).click();await page.locator('#canvas-submit-feedback').getByText('当前内容尚未满足该环节的批准条件。',{exact:true}).waitFor();
-  assert.equal(await page.locator('.canvas-review-actions').isVisible(),false);assert.equal(await page.locator('[data-check="research"]').isChecked(),true);
-  assert.equal(await page.locator('#canvas-review-note').inputValue(),'');
-  await page.getByRole('button',{name:'提交确认',exact:true}).click();await page.locator('.canvas-review-status[data-state="approved"]').waitFor();
-  assert.equal(calls,2);assert.equal(await page.locator('.review-composer').isVisible(),false);assert((await validateResearchLocks(c.workspace,c.runId)).valid);
-  await page.getByRole('button',{name:'退回修改',exact:true}).click();await page.getByRole('button',{name:'提交修改要求',exact:true}).click();
-  assert.match(await page.locator('#canvas-submit-feedback').innerText(),/修改原因/);assert.equal(calls,2);
-  assert.deepEqual(c.errors,[]);
+  let calls=0;await page.route('**/material-operation',async route=>{calls++;await route.fulfill({status:409,contentType:'application/json',body:JSON.stringify({error:'canvas-review-not-ready'})});});
+  await page.getByRole('button',{name:'提交确认',exact:true}).click();
+  await page.waitForFunction(()=>window.pptWorkbenchMaterial.pendingSubmission('research')?.status==='outcome-unknown');
+  assert.equal(calls,1);assert.equal(await page.locator('.review-composer').isVisible(),false);
+  await assert.rejects(fs.stat(path.join(c.root,'research-lock.json')),{code:'ENOENT'});
+  const fresh=await setup(t);await fresh.context.setOffline(false);const freshServer=await startWorkbench(fresh);t.after(freshServer.close);
+  await fresh.page.goto(freshServer.url);await fresh.page.locator('#canvas-review-open').click();await fresh.page.locator('[data-approve]').click();
+  for(const box of await fresh.page.locator('#canvas-review input[type=checkbox]').all())await box.check();
+  assert.equal(await fresh.page.locator('#canvas-review-note').inputValue(),'');
+  await fresh.page.getByRole('button',{name:'提交确认',exact:true}).click();await fresh.page.locator('.canvas-review-status[data-state="approved"]').waitFor();
+  assert((await validateResearchLocks(fresh.workspace,fresh.runId)).valid);
+  await fresh.page.getByRole('button',{name:'退回修改',exact:true}).click();await fresh.page.getByRole('button',{name:'提交修改要求',exact:true}).click();
+  assert.match(await fresh.page.locator('#canvas-submit-feedback').innerText(),/修改原因/);
+  assert.deepEqual(c.errors,[]);assert.deepEqual(fresh.errors,[]);
 });
 
 test('research time display: estimate overrun stays reviewable, explicit time limit disables confirmation',async t=>{

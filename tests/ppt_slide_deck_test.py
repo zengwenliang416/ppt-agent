@@ -3,6 +3,8 @@ from copy import deepcopy
 from datetime import datetime, timezone
 from pathlib import Path
 import json
+import os
+import shutil
 import unittest
 from unittest.mock import patch
 
@@ -13,6 +15,7 @@ from ppt_agent_visual_review import approve_page, PAGE_CHECKS
 from ppt_agent_deck import operate, DECK_CHECKS
 from deck_run_state import read_json, write_json
 from office_render import fingerprint
+from PIL import Image
 
 
 class DeckTests(unittest.TestCase):
@@ -61,6 +64,23 @@ class DeckTests(unittest.TestCase):
         self.assertFalse(built["editable_ppt_locked"])
         self.assertFalse((self.run / "editable-ppt-lock.json").exists())
         output = Path(built["output"])
+        receipt = read_json(output.parent / "receipt.json")
+        self.assertEqual(len(receipt["image_exports"]), 2)
+        for image_export in receipt["image_exports"]:
+            self.assertEqual(image_export["quality"], "PPTX_RENDERED_4K")
+            self.assertEqual(image_export["pptx_sha256"], receipt["files"]["deck.editable.pptx"])
+            self.assertEqual(image_export["pdf_sha256"], receipt["files"]["deck.pdf"])
+            with Image.open(output.parent / image_export["file"]) as decoded:
+                self.assertEqual(decoded.size, (3840, 2160))
+            self.assertNotEqual(image_export["output_sha256"], receipt["files"]["pages/" + image_export["page_id"] + "/source.png"])
+        evidence = os.environ.get("PPT_AGENT_STRUCTURED_EVIDENCE")
+        if evidence:
+            target = Path(evidence + "-4k")
+            self.assertFalse(target.exists())
+            shutil.copytree(output.parent, target)
+            write_json(target / "evidence.json", {"synthetic_inputs": True, "user_approved": False,
+                       "purpose": "editable-pptx-office-pdf-direct-4k-raster-validation",
+                       "deck_id": built["deck_id"], "dimensions": [3840, 2160]})
         before = output.read_bytes()
         with patch("ppt_agent_deck.export_page", side_effect=AssertionError("must reuse")):
             self.assertEqual(self.act("finalize")["deck_id"], built["deck_id"])
@@ -84,7 +104,7 @@ class DeckTests(unittest.TestCase):
         write_json(self.run / "run_state.json", state)
         self.assertEqual(self.act("approve", approval)["lock_hash"], locked["lock_hash"])
         self.assertTrue(read_json(self.run / "run_state.json")["editable_ppt_locked"])
-        for file in ("deck.editable.pptx", "deck.pdf", "pages/stable-0/render.png", "review.html"):
+        for file in ("deck.editable.pptx", "deck.pdf", "pages/stable-0/render.png", "pages/stable-0/render-4k.png", "review.html"):
             artifact = output.parent / file
             original = artifact.read_bytes()
             artifact.write_bytes(original + b"changed")

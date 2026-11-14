@@ -30,7 +30,7 @@ test('unknown pricing stays explicit for page requests and bounded style compari
 });
 
 test('profile, count, quality, exact content and budget combinations fail closed', () => {
-  for (const change of [{ profile: 'social' }, { count: 3 }, { quality: 'high' }, { size: '1024x1024' }, { max_cost: 3 }, { render_mode: 'full-slide', exact_content: true }]) {
+  for (const change of [{ profile: 'social' }, { count: 3 }, { quality: 'high' }, { size: '1024x1024' }, { max_cost: 3 }, { render_mode: 'visual-layer', exact_content: true }]) {
     assert.throws(() => buildRequest({ ...request, ...change }, capability));
   }
   assert.throws(() => buildRequest(request, { ...capability, qualities: ['high'] }), /quality-unsupported/);

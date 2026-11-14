@@ -1,5 +1,6 @@
 """Synthetic inputs with real OOXML builds; no Provider or native-render claims."""
 import hashlib
+import copy
 import json
 import os
 import subprocess
@@ -84,22 +85,45 @@ class RuntimeTests(unittest.TestCase):
         for page in envelope["pages"]:
             title = "Synthetic " + page["page_id"]
             page["page_spec"]["copy"]["title"] = title
-            page["visual"] = {"source": str(visual), "hash": hashlib.sha256(visual.read_bytes()).hexdigest(),
-                              "role": "approved-text-free-visual-layer"}
+            page["pipeline_contract"] = "full-page-text-v1"
+            page["_fixture_clean_asset"] = {"source": str(visual), "hash": hashlib.sha256(visual.read_bytes()).hexdigest()}
             page["font"] = {"family": "Arial Unicode MS", "path": str(font),
                             "hash": hashlib.sha256(font.read_bytes()).hexdigest()}
             boxes = [{"x": 48, "y": 48, "width": 1184, "height": 120},
                      {"x": 48, "y": 612, "width": 1184, "height": 60}]
+            page["_fixture_native_plates"] = [{"id": f"native-plate-{index}", "box": box,
+                "fill": "#faf5e9", "opacity": 0.75} for index, box in enumerate(boxes)]
             page["render_contract"] = {
                 "schema_version": 1, "canvas": {"width": 1280, "height": 720},
-                "dataset_ids": [], "asset_ids": [], "plate_opacity": 0.75,
+                "dataset_ids": [], "asset_ids": [],
                 "structured_objects": [],
                 "structured_scene": {"schema_version": 1, "canvas": {"width": 1280, "height": 720}, "shapes": [], "texts": []},
-                "colors": {"paper": "#faf5e9", "ink": "#101820"}, "plates": boxes,
+                "colors": {"paper": "#faf5e9", "ink": "#101820"},
                 "text_layers": [{"id": "title", "text": title, "box": boxes[0], "font_size": 40},
                                 {"id": "citations", "text": "Reference & <source>\nSecond line", "box": boxes[1], "font_size": 16}],
             }
         build_prepared_run(self.target, envelope)
+        self.plan_files = {}
+        for page in envelope["pages"]:
+            request = self.target / "pages" / page["page_id"] / "page_request.json"
+            clean = page["_fixture_clean_asset"]
+            plan = {"schema_version": 1, "pipeline_contract": "full-page-text-v1",
+                    "page_request_sha256": hashlib.sha256(request.read_bytes()).hexdigest(),
+                    "source_image_hash": page["source_hash"], "font_decision": page["font"],
+                    "render_contract": copy.deepcopy(page["render_contract"]),
+                    "native_plates": copy.deepcopy(page["_fixture_native_plates"]),
+                    "observations": {"model_visual_inventory": "Synthetic reference; independent clean background and native objects.",
+                                     "geometry_and_typography": "Synthetic measured object plan; no actual model fidelity claim.",
+                                     "font_substitutions": "Synthetic font; no substitution in this fixture."},
+                    "independent_visuals": [{"id": "clean-background", "path": str(Path(clean["source"]).relative_to(self.root)),
+                        "sha256": clean["hash"], "role": "text-free-background", "dimensions": {"width": 3840, "height": 2160},
+                        "box": {"x": 0, "y": 0, "width": 1280, "height": 720},
+                        "provenance": {"method": "independent-original-asset", "reference_image_hash": page["source_hash"],
+                                       "source_hash": clean["hash"], "evidence_ref": "test:synthetic-clean-asset",
+                                       "text_free_observation": "Synthetic independent solid background; contains no text."}}]}
+            file = self.root / (page["page_id"] + "-object-plan.json")
+            write_json(file, plan)
+            self.plan_files[page["page_id"]] = file
 
     def claim(self, page="stable-0", owner="main", local=True):
         args = ["run", "dispatch", self.target, "--page", page, "--agent-id", owner,
@@ -108,7 +132,9 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def reconstruct(self, page="stable-0", owner="main"):
-        return self.cli("page", "reconstruct", self.target, "--page", page, "--agent-id", owner)
+        plan = getattr(self, "plan_files", {}).get(page)
+        return self.cli("page", "reconstruct", self.target, "--page", page, "--agent-id", owner,
+                        *(["--plan", plan] if plan else []))
 
     def prompt(self, page):
         prompt = self.target / "pages" / page / "worker-prompt.md"
@@ -247,7 +273,7 @@ class RuntimeTests(unittest.TestCase):
             self.assertEqual(root.find(".//a:alpha", NS).get("val"), "75000")
             self.assertEqual([n.text for n in root.findall(".//a:t", NS)],
                              ["Synthetic stable-0", "Reference & <source>", "Second line"])
-            self.assertEqual(archive.read("ppt/media/image1.png"), (page / "assets/approved-visual.png").read_bytes())
+            self.assertEqual(archive.read("ppt/media/image1.png"), (page / manifest["images"][0]["path"]).read_bytes())
             self.assertNotEqual(archive.read("ppt/media/image1.png"), (page / "source.png").read_bytes())
             notes = ET.fromstring(archive.read("ppt/notesSlides/notesSlide1.xml"))
             self.assertEqual([n.text for n in notes.findall(".//a:t", NS)], ["First", "Second", "Next"])
@@ -286,7 +312,7 @@ class RuntimeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "package-content-mismatch"):
             inspect_candidate(self.target, "stable-0")
         (page / "page.pptx").write_bytes(original)
-        (page / "assets/approved-visual.png").write_bytes((page / "source.png").read_bytes())
+        (page / manifest["images"][0]["path"]).write_bytes((page / "source.png").read_bytes())
         with self.assertRaisesRegex(ValueError, "visual-hash-mismatch"):
             inspect_candidate(self.target, "stable-0")
 
@@ -306,18 +332,97 @@ class RuntimeTests(unittest.TestCase):
         request_path.write_bytes(original + b" ")
         self.assertIn("page-request-changed-after-prepare", self.reconstruct().stderr)
         self.assertFalse((page / "manifest.json").exists())
+
         request_path.write_bytes(original)
         # Unsupported inputs exercise the adapter directly, without forging dispatch.
         from ppt_agent_reconstruct import manifest_for
+        from ppt_agent_object_plan import import_plan
         request = read_json(request_path)
+        digest = hashlib.sha256(request_path.read_bytes()).hexdigest()
+        import_plan(page, request, digest, self.plan_files["stable-0"])
         request["render_contract"]["dataset_ids"] = ["unsupported"]
-        with self.assertRaisesRegex(ValueError, "data-assets-renderer-required"):
-            manifest_for(page, request, "synthetic")
+        with self.assertRaisesRegex(ValueError, "semantic-drift:dataset_ids"):
+            manifest_for(page, request, digest)
         request["render_contract"]["dataset_ids"] = []
-        request["font_decision"]["hash"] = "changed"
+        plan = read_json(page / "reconstruction-plan.json")
+        plan["font_decision"]["hash"] = "changed"
+        write_json(page / "reconstruction-plan.json", plan)
         with self.assertRaisesRegex(ValueError, "font-hash-mismatch"):
-            manifest_for(page, request, "synthetic")
+            manifest_for(page, request, digest)
         self.assertFalse((page / "manifest.json").exists())
+
+    def test_full_model_page_requires_measured_plan_and_can_rebuild_without_any_raster(self):
+        self.prepare_renderable()
+        self.claim()
+        page = self.target / "pages/stable-0"
+        request = read_json(page / "page_request.json")
+        self.assertEqual(request["model_image_role"], "visual-reference-only")
+        self.assertEqual(request["approved_assets"], [])
+        self.assertNotIn("plates", request["render_contract"])
+        self.assertNotIn("plate_opacity", request["render_contract"])
+        missing = self.cli("page", "reconstruct", self.target, "--page", "stable-0", "--agent-id", "main")
+        self.assertIn("editable-object-reconstruction-plan-required", missing.stderr)
+        self.assertFalse((page / "manifest.json").exists())
+        plan = read_json(self.plan_files["stable-0"])
+        plan["independent_visuals"] = []
+        plan["native_plates"] = []
+        plan["render_contract"]["text_layers"][0].update({"font_size": 48,
+            "box": {"x": 100, "y": 80, "width": 1080, "height": 120}})
+        write_json(self.plan_files["stable-0"], plan)
+        rebuilt = self.reconstruct()
+        self.assertEqual(rebuilt.returncode, 0, rebuilt.stderr)
+        manifest = read_json(page / "manifest.json")
+        self.assertEqual(manifest["text_boxes"][0]["box_px"], [300, 240, 3240, 360])
+        self.assertEqual(manifest["text_boxes"][0]["font_size"], 36)
+        self.assertEqual(manifest["images"], [])
+        self.assertEqual(manifest["shapes"], [])
+        self.assertTrue(manifest["background_strategy"]["model_page_is_reference_only"])
+        with zipfile.ZipFile(page / "page.pptx") as archive:
+            self.assertFalse(any(name.startswith("ppt/media/") for name in archive.namelist()))
+        self.assertFalse(json.loads(rebuilt.stdout)["passed"])
+
+    def test_object_plan_cannot_change_approved_copy_or_embed_reencoded_model_page(self):
+        self.prepare_renderable()
+        self.claim()
+        plan_file = self.plan_files["stable-0"]
+        plan = read_json(plan_file)
+        for field in ("plates", "plate_opacity"):
+            changed = copy.deepcopy(plan)
+            changed["render_contract"][field] = [] if field == "plates" else 0.75
+            write_json(plan_file, changed)
+            self.assertIn("editable-object-plan-legacy-plates-forbidden", self.reconstruct().stderr)
+        changed = copy.deepcopy(plan)
+        changed.pop("native_plates")
+        write_json(plan_file, changed)
+        self.assertIn("editable-explicit-native-plates-required", self.reconstruct().stderr)
+        changed = copy.deepcopy(plan)
+        changed["native_plates"][0]["opacity"] = 2
+        write_json(plan_file, changed)
+        self.assertIn("editable-native-plate-style-invalid", self.reconstruct().stderr)
+        changed = copy.deepcopy(plan)
+        changed["render_contract"]["text_layers"][0]["text"] = "Unapproved 999"
+        write_json(plan_file, changed)
+        self.assertIn("editable-object-plan-exact-text-mismatch", self.reconstruct().stderr)
+        changed = copy.deepcopy(plan)
+        changed["source_image_hash"] = "b" * 64
+        write_json(plan_file, changed)
+        self.assertIn("editable-object-plan-stale-reference", self.reconstruct().stderr)
+        reencoded = self.root / "reencoded.png"
+        with Image.open(self.source) as original:
+            original.save(reencoded, compress_level=1)
+        self.assertNotEqual(hashlib.sha256(reencoded.read_bytes()).hexdigest(), self.source_hash)
+        changed = copy.deepcopy(plan)
+        changed["independent_visuals"][0].update({"path": "reencoded.png", "sha256": hashlib.sha256(reencoded.read_bytes()).hexdigest()})
+        write_json(plan_file, changed)
+        self.assertIn("editable-full-page-raster-forbidden", self.reconstruct().stderr)
+        self.assertFalse((self.target / "pages/stable-0/manifest.json").exists())
+
+    def test_legacy_prepared_run_cannot_start_new_reconstruction(self):
+        self.prepare()
+        self.claim()
+        result = self.reconstruct()
+        self.assertIn("editable-legacy-run-read-only-reprepare-required", result.stderr)
+        self.assertFalse((self.target / "pages/stable-0/manifest.json").exists())
 
     def test_multi_page_manifests_rebuild_in_deck_order_without_final_acceptance(self):
         self.prepare_renderable(2)

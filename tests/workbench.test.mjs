@@ -106,12 +106,12 @@ test('persistent material deduplicates large image previews and retains original
   const modules=process.env.PPT_AGENT_NODE_MODULES??path.join(os.homedir(),'.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules');
   const sharp=createRequire(path.join(modules,'.material-image-test.cjs'))('sharp');
   const bytes=await sharp(crypto.randomBytes(2400*1350*3),{raw:{width:2400,height:1350,channels:3}}).png().toBuffer();
-  await fs.writeFile(path.join(dir,'large.png'),bytes);
+  await fs.writeFile(path.join(dir,'large.png'),bytes);await fs.writeFile(path.join(dir,'alias.png'),bytes);
   model.styles[0].image='large.png';model.previews.final=[{page_id:model.chapters[0].pages[0].id,image:'large.png'}];
-  const material={id:'b'.repeat(64),reviews:{final:{images:[{file:'large.png'}]}},receipts:{}};
+  const material={id:'b'.repeat(64),reviews:{final:{images:[{file:'large.png'},{file:'alias.png'}]}},receipts:{}};
   const html=await renderWorkbench(model,{assetRoot:dir,material});
   const embedded=JSON.parse(html.match(/<script id="workbench-data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
-  assert.deepEqual(Object.keys(embedded.material.media),['large.png']);
+  assert.deepEqual(Object.keys(embedded.material.media),['large.png']);assert.equal(embedded.material.media_aliases['alias.png'],'large.png');
   assert.equal(embedded.styles[0].image,'large.png');assert.equal(embedded.previews.final[0].image,'large.png');
   assert.equal(embedded.previews.final[0].image_hash,crypto.createHash('sha256').update(bytes).digest('hex'));
   const preview=Buffer.from(embedded.material.media['large.png'].split(',')[1],'base64'),meta=await sharp(preview).metadata();

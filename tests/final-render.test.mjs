@@ -12,6 +12,7 @@ import { planFinalRender, executeFinalRender, recordFinalCalibrationApproval, re
 import { composeFinalPage } from '../skills/ppt-imagegen/scripts/final-compose.mjs';
 import { finalPageChecks } from '../skills/ppt-imagegen/scripts/final-approval.mjs';
 import { buildFinalReview } from '../skills/ppt-imagegen/scripts/final-review.mjs';
+import { bytesHash } from '../skills/ppt-imagegen/scripts/images-provider.mjs';
 import { prepareEditableRun } from '../skills/ppt-slide/scripts/prepare-ppt-agent-run.mjs';
 import { editableDeck } from '../skills/ppt-slide/scripts/editable-deck.mjs';
 import { inspectCheckpoint } from '../skills/ppt/scripts/checkpoint.mjs';
@@ -38,10 +39,11 @@ test('locked layout to final composition, calibration and image lock with pixel 
   let calls = 0, mutation = null;
   const native = await c.sharp({ create: { width: 1536, height: 864, channels: 3, background: '#517d78' } }).png().toBuffer();
   t.mock.method(globalThis, 'fetch', async (url, init) => {
-    assert(['https://example.invalid/v1/images/generations', 'http://127.0.0.1:9999/v1/images/generations'].includes(url));
-    const payload = JSON.parse(init.body);
+    assert(['https://example.invalid/v1/images/edits', 'http://127.0.0.1:9999/v1/images/edits'].includes(url));
+    const payload = Object.fromEntries(init.body.entries());
+    assert.equal(init.body.getAll('image[]').length, 2);
     assert.equal(payload.quality, 'high'); assert.equal(payload.size, '1536x864');
-    assert.match(payload.prompt, /Locked geometry/);
+    assert.match(payload.prompt, /Authoritative full page content/);
     calls++;
     if (mutation) await mutation();
     return new Response(JSON.stringify({ data: [{ b64_json: native.toString('base64') }] }),
@@ -57,7 +59,7 @@ test('locked layout to final composition, calibration and image lock with pixel 
     const request = input(id);
     const planned = await planFinalRender(c.workspace, c.runId, plan, request, c.options);
     const approve = decision('final-render-execution', { job_hash: planned.job_hash, max_requests: 1,
-      max_cost: 1, data_scope: 'visual-prompt-only-no-attachments' });
+      max_cost: 1, data_scope: 'full-page-content-layout-and-reference-image' });
     jobs[id] = { request, approve };
     const result = await executeFinalRender(c.workspace, c.runId, plan, request, approve, c.options);
     assert.equal(result.receipt.native_4k_verified, false);
@@ -68,7 +70,7 @@ test('locked layout to final composition, calibration and image lock with pixel 
     const meta = await c.sharp(compositions[id].image).metadata();
     assert.equal(meta.width, 3840); assert.equal(meta.height, 2160);
     assert(compositions[id].content.some(l => l.id === 'citations'));
-    assert.notEqual(compositions[id].hashes.composite, result.receipt.image_hash);
+    assert.equal(compositions[id].hashes.composite, result.receipt.image_hash);
     return compositions[id];
   };
   const remaining = plan.pages.map(p => p.page_id).filter(id => !plan.calibration_page_ids.includes(id));
@@ -76,7 +78,7 @@ test('locked layout to final composition, calibration and image lock with pixel 
   const first = plan.calibration_page_ids[0];
   const interrupted = { ...input(first), attempt_id: 'changed-in-flight' };
   const before = await planFinalRender(c.workspace, c.runId, plan, interrupted, c.options);
-  const authorize = p => decision('final-render-execution', { job_hash: p.job_hash, max_requests: 1, max_cost: 1, data_scope: 'visual-prompt-only-no-attachments' });
+  const authorize = p => decision('final-render-execution', { job_hash: p.job_hash, max_requests: 1, max_cost: 1, data_scope: 'full-page-content-layout-and-reference-image' });
   mutation = () => write(c, 'imagegen/final/render-mode-plan.json', { ...plan, target_quality: 'changed' });
   await assert.rejects(executeFinalRender(c.workspace, c.runId, plan, interrupted, authorize(before), c.options), /invalid-final-render-plan/);
   mutation = null;
@@ -123,21 +125,39 @@ test('locked layout to final composition, calibration and image lock with pixel 
     const ledger = await read(c, 'editable-ppt/page_jobs.json');
     assert(ledger.pages.every(p => p.status === 'pending'));
     const request = await read(c, 'editable-ppt/pages/' + ids[0] + '/page_request.json');
-    assert.equal(request.approved_assets.length, 1);
+    assert.equal(request.approved_assets.length, 0);
+    assert.equal(request.pipeline_contract, 'full-page-text-v1');
+    assert.equal(request.model_image_role, 'visual-reference-only');
     assert.equal(request.font_decision.family, 'Arial Unicode MS');
     assert.deepEqual(request.render_contract.text_layers, compositions[ids[0]].content);
-    assert.equal(request.render_contract.plates.length, request.render_contract.text_layers.length);
+    assert.equal(Object.hasOwn(request.render_contract, 'plates'), false);
+    assert.equal(Object.hasOwn(request.render_contract, 'plate_opacity'), false);
     const execute = promisify(execFile);
     const cli = fileURLToPath(new URL('../skills/ppt-slide/cli/editppt/cli.py', import.meta.url));
+    const objectPlans = {};
+    for (const id of ids) {
+      const file = path.join(prepared.run_dir, 'pages', id, 'page_request.json');
+      const pageRequest = JSON.parse(await fs.readFile(file, 'utf8'));
+      const planFile = path.join(prepared.run_dir, 'pages', id, 'synthetic-object-plan.json');
+      await fs.writeFile(planFile, JSON.stringify({schema_version:1,pipeline_contract:'full-page-text-v1',
+        page_request_sha256:bytesHash(await fs.readFile(file)),source_image_hash:pageRequest.source_image_hash,
+        render_contract:pageRequest.render_contract,font_decision:{...pageRequest.font_decision,substitution_reason:"Synthetic fixture explicitly selects the available Arial Unicode MS face for both scripts."},native_plates:[],
+        independent_visuals:[],observations:{model_visual_inventory:'Synthetic all-native regression scene; no real model quality claim.',
+          geometry_and_typography:'Explicit synthetic object plan; real model geometry is not inferred from fixed-font reference.',
+          font_substitutions:'Synthetic fixture uses the explicitly chosen local font.'}}));
+      objectPlans[id] = planFile;
+    }
     const prompt = path.join(prepared.run_dir, 'pages', ids[0], 'synthetic-worker.md');
     await fs.writeFile(prompt, 'Synthetic integration dispatch, not a real worker or human approval.');
     await execute(process.env.PPT_AGENT_PYTHON, ['-B', cli, 'run', 'dispatch', prepared.run_dir,
       '--page', ids[0], '--agent-id', 'synthetic-bridge', '--prompt-file', prompt]);
     const built = await execute(process.env.PPT_AGENT_PYTHON, ['-B', cli, 'page', 'reconstruct', prepared.run_dir,
-      '--page', ids[0], '--agent-id', 'synthetic-bridge']);
+      '--page', ids[0], '--agent-id', 'synthetic-bridge', '--plan', objectPlans[ids[0]]]);
     assert.equal(JSON.parse(built.stdout).structural_passed, true);
     assert.equal(JSON.parse(built.stdout).passed, false);
     const manifest = await read(c, 'editable-ppt/pages/' + ids[0] + '/manifest.json');
+    assert.deepEqual(manifest.shapes, []);
+    assert.deepEqual(manifest.images, []);
     assert.deepEqual(manifest.text_boxes.map(t => t.text), compositions[ids[0]].content.map(l => l.text));
     assert(manifest.text_boxes.every(t => t.fit_text === false));
     await assert.rejects(prepareEditableRun(c.workspace, c.runId, { ...c.options, python: process.env.PPT_AGENT_PYTHON }), /already-exists/);
@@ -149,7 +169,7 @@ test('locked layout to final composition, calibration and image lock with pixel 
           await fs.writeFile(workerPrompt, 'Synthetic multi-page regression worker, not a real approval.');
           await execute(process.env.PPT_AGENT_PYTHON, ['-B', cli, 'run', 'dispatch', prepared.run_dir,
             '--page', id, '--agent-id', 'synthetic-bridge', '--prompt-file', workerPrompt]);
-          await runCli(['page', 'reconstruct', prepared.run_dir, '--page', id, '--agent-id', 'synthetic-bridge']);
+          await runCli(['page', 'reconstruct', prepared.run_dir, '--page', id, '--agent-id', 'synthetic-bridge', '--plan', objectPlans[id]]);
         }
         const rendered = await runCli(['page', 'render', prepared.run_dir, '--page', id, '--agent-id', 'synthetic-bridge']);
         assert.deepEqual(rendered.issues, [], id);
@@ -180,8 +200,44 @@ test('locked layout to final composition, calibration and image lock with pixel 
       assert.equal(pack.provider_requests, 0);
       assert.equal((await inspectCheckpoint(c.workspace, c.runId)).next_step, 'review-delivery-package');
       assert.deepEqual(await fs.readFile(path.join(pack.output, 'deck.editable.pptx')), await fs.readFile(whole.output));
-      assert.deepEqual(await fs.readFile(path.join(pack.output, '4k-images', ids[0] + '.png')), await fs.readFile(compositions[ids[0]].image));
       const deliveryManifest = await read(c, 'output/delivery-manifest.json');
+      const editablePrefix = 'editable-ppt/final/versions/' + whole.deck_id;
+      const editableReceipt = await read(c, editablePrefix + '/receipt.json');
+      const imageManifest = await read(c, 'output/4k-images-manifest.json');
+      const deliveredPptx = await fs.readFile(path.join(pack.output, 'deck.editable.pptx'));
+      const deliveredPdf = await fs.readFile(path.join(pack.output, 'deck.pdf'));
+      assert.deepEqual(deliveredPdf, await fs.readFile(path.join(c.root, editablePrefix, 'deck.pdf')));
+      assert.equal(bytesHash(deliveredPptx), editableReceipt.files['deck.editable.pptx']);
+      assert.equal(bytesHash(deliveredPdf), editableReceipt.files['deck.pdf']);
+      assert.deepEqual(imageManifest.images.map(p => p.page_id), ids);
+      for (const [index, id] of ids.entries()) {
+        const exported = editableReceipt.image_exports.find(p => p.page_id === id);
+        const delivered = imageManifest.images[index];
+        const expectedFile = 'pages/' + id + '/render-4k.png';
+        const image = await fs.readFile(path.join(pack.output, '4k-images', id + '.png'));
+        assert.equal(exported.file, expectedFile);
+        assert.equal(exported.lineage, 'editable-pptx-to-office-pdf-to-poppler-png');
+        assert.deepEqual(image, await fs.readFile(path.join(c.root, editablePrefix, expectedFile)));
+        assert.equal(bytesHash(image), editableReceipt.files[expectedFile]);
+        assert.equal(bytesHash(image), exported.output_sha256);
+        assert.equal(exported.pptx_sha256, bytesHash(deliveredPptx));
+        assert.equal(exported.pdf_sha256, bytesHash(deliveredPdf));
+        assert.equal(delivered.lineage, 'approved-editable-pptx-to-office-pdf-to-poppler-png');
+        assert.equal(delivered.approved_editable_lock_hash, complete.lock_hash);
+        assert.equal(delivered.quality, 'PPTX_RENDERED_4K');
+        assert.equal(delivered.source, editablePrefix + '/' + expectedFile);
+        assert.equal(delivered.page_index, index + 1);
+        assert.equal(delivered.pptx_sha256, exported.pptx_sha256);
+        assert.equal(delivered.pdf_sha256, exported.pdf_sha256);
+        assert.equal(delivered.output_sha256, exported.output_sha256);
+        assert.equal(delivered.input_hash, bytesHash(deliveredPptx));
+        assert.equal(delivered.pdf_hash, bytesHash(deliveredPdf));
+        assert.equal(delivered.output_hash, bytesHash(image));
+        assert.deepEqual(delivered.raster_assets, exported.raster_assets);
+        const pixels = await c.sharp(image).metadata();
+        assert.equal(pixels.width, 3840); assert.equal(pixels.height, 2160);
+        assert.deepEqual(delivered.dimensions, { width: 3840, height: 2160 });
+      }
       const canvas = await workbenchSnapshot(c.workspace, c.runId);
       assert.equal(canvas.model.previews.layout.length, ids.length);
       assert.equal(canvas.model.previews.final.length, ids.length);
@@ -218,4 +274,44 @@ test('locked layout to final composition, calibration and image lock with pixel 
   await assert.rejects(validateFinalImageLock(c.workspace, c.runId, plan, c.options), /page-checks/);
   await write(c, file, saved);
   assert.equal(calls, 7);
+});
+
+test('hidden source policy reaches low and high multipart executors with immutable attachments', integration, async t => {
+  let lowCalls=0;
+  const inspect = async (url,init) => {
+    assert(url.endsWith('/images/edits'));
+    const prompt=init.body.get('prompt');
+    assert(prompt.includes('source_display'));
+    assert(!prompt.includes('INTERNAL_CITATION_SENTINEL'));
+    assert(prompt.includes('截止 2024-12-31'));
+    assert(!prompt.includes('https://example.test/private-evidence'));
+    lowCalls++;
+  };
+  const c = await lockedFinalFixture(t, pages => {
+    for(const page of pages){
+      const d=page.visual_plan; d.source_display='hide';
+      d.copy.body+=' 截止 2024-12-31。 INTERNAL_CITATION_SENTINEL https://example.test/private-evidence';
+      page.copy.body=d.copy.body;
+      d.source_annotations={copy:{body:{kind:'mixed',visible_text:d.copy.body.split(' INTERNAL_CITATION_SENTINEL')[0]}}};
+    }
+  }, inspect);
+  assert.equal(lowCalls,c.pages.length);
+  const png=await c.sharp({create:{width:1536,height:864,channels:3,background:'#517d78'}}).png().toBuffer();
+  let actualImages;
+  t.mock.method(globalThis,'fetch',async(url,init)=>{
+    await inspect(url,init);assert.equal(init.body.get('quality'),'high');
+    actualImages=await Promise.all(init.body.getAll('image[]').map(async image=>bytesHash(Buffer.from(await image.arrayBuffer()))));
+    return new Response(JSON.stringify({data:[{b64_json:png.toString('base64')}]}),{status:200,headers:{'Content-Type':'application/json'}});
+  });
+  const input={plan_hash:hash(c.plan),page_id:c.plan.calibration_page_ids[0],attempt_id:'hide-policy',scope:'calibration',visual_direction:'Quiet scientific page',max_cost:1,
+    capability:{model:'synthetic-final',qualities:['low','high'],highest_quality:'high',native_size:'1536x864',sizes:['1536x864'],cost_per_image:1,pricing_ref:'synthetic-price',evidence_ref:'synthetic-capability'},provider:{base_url:'https://example.invalid/v1'}};
+  const planned=await planFinalRender(c.workspace,c.runId,c.plan,input,c.options);
+  const job=await read(c,'imagegen/final/jobs/'+planned.job_hash+'/job.json');
+  const approval=decision('final-render-execution',{job_hash:planned.job_hash,max_requests:1,max_cost:1,data_scope:job.data_scope});
+  const result=await executeFinalRender(c.workspace,c.runId,c.plan,input,approval,c.options);
+  assert.deepEqual(actualImages,job.reference_images.map(i=>i.sha256));
+  const composed=await composeFinalPage(c.workspace,c.runId,c.plan,result.job_hash,c.options);
+  assert.equal(composed.source_display,'hide');assert(!composed.content.some(l=>l.id==='citations'));
+  assert.equal(composed.hashes.composite,result.receipt.image_hash);
+  assert(composed.source_evidence.length>0);
 });

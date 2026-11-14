@@ -31,7 +31,7 @@ async function locate(query) {
 }
 async function saved(action, reload = true) {
   const navigation = reload ? page.waitForEvent('framenavigated', { predicate: f => f === page.mainFrame() }) : null;
-  const response = page.waitForResponse(r => r.url().endsWith('/operation'));
+  const response = page.waitForResponse(r => r.url().endsWith('/material-operation'));
   await action(); const result = await response; if (result.status() !== 200) assert.fail(await result.text());
   if (navigation) { await navigation; await page.locator('#live-status').waitFor(); }
 }
@@ -210,7 +210,7 @@ try {
   assert.equal(await page.locator('.review-composer input[type="checkbox"]').count(),3);
   await page.locator('#canvas-review-note').fill('合成测试：核对本次研究、需求与全部限制。');
   await page.locator('[data-check="research"]').check();await page.locator('[data-check="requirements"]').check();
-  let manyPosts=0;const onManyPost=req=>{if(req.method()==='POST'&&req.url().startsWith(manyServer.origin))manyPosts++;};page.on('request',onManyPost);
+  let manyPosts=0;const onManyPost=req=>{if(req.method()==='POST'&&req.url()===manyServer.origin+'/material-operation')manyPosts++;};page.on('request',onManyPost);
   await page.getByRole('button',{name:'提交确认',exact:true}).click();assert.equal(manyPosts,0);
   assert.match(await page.locator('#canvas-submit-feedback').innerText(),/还有 1 项未勾选/);
   await page.locator('[data-accept-limitations]').focus();await page.keyboard.press('Space');assert(await page.locator('[data-accept-limitations]').isChecked());
@@ -224,6 +224,7 @@ try {
   assert.equal(await page.locator('[data-accept-limitations]').isChecked(),false);await assert.rejects(fs.stat(path.join(manyRoot,'research-lock.json')),{code:'ENOENT'});
   await page.setViewportSize({width:1280,height:900});await page.locator('#canvas-limitations-details>summary').click();assert.equal(await page.locator('.review-limitation-entry.is-changed').count(),2);
   await page.screenshot({path:path.join(output,'limitations-changed.png')});await page.locator('#canvas-limitations-details>summary').click();
+  await page.getByRole('button',{name:'查看提交记录',exact:true}).click();await page.getByRole('button',{name:'撤回待处理提交',exact:true}).click();await page.locator('#material-records').getByRole('button',{name:'关闭',exact:true}).click();
   await page.locator('[data-approve]').click();await page.locator('#canvas-review-note').fill('合成用户已核对最新限制，明确接受此版本全部记录。');
   for(const box of await page.locator('.review-composer input[type="checkbox"]').all())await box.check();
   await saved(()=>page.getByRole('button',{name:'提交确认',exact:true}).click(),false);await page.locator('.canvas-review-status[data-state="approved"]').waitFor();
@@ -253,7 +254,7 @@ try {
   await saved(()=>editedOpinion.getByRole('button',{name:'确认已处理',exact:true}).click(),false);
   await page.getByRole('button',{name:'确认制作需求…',exact:true}).click();
   const beforeSubmission=await readJson(editRoot,'brief-draft.json');let submissionRequests=0;
-  const countSubmission=req=>{if(req.method()==='POST'&&req.url().endsWith('/operation'))submissionRequests++;};page.on('request',countSubmission);
+  const countSubmission=req=>{if(req.method()==='POST'&&req.url().endsWith('/material-operation'))submissionRequests++;};page.on('request',countSubmission);
   await page.getByRole('button',{name:'提交确认',exact:true}).click();
   await page.locator('#canvas-submit-feedback').getByText('还有 1 项未勾选，请先核对上方确认项。',{exact:true}).waitFor();
   assert.equal(submissionRequests,0);assert.deepEqual(await readJson(editRoot,'brief-draft.json'),beforeSubmission);
@@ -261,11 +262,11 @@ try {
   const checkboxBounds=await page.locator('[data-check="brief"]').boundingBox(),submitBounds=await page.getByRole('button',{name:'提交确认',exact:true}).boundingBox();assert(Math.abs(submitBounds.y-checkboxBounds.y)<400);
   await page.screenshot({path:path.join(output,'submit-missing-confirmation.png')});
   await page.locator('#canvas-review [data-check="brief"]').check();
-  await page.route('**/operation',async route=>{await new Promise(resolve=>setTimeout(resolve,250));await route.continue();});
+  await page.route('**/material-operation',async route=>{await new Promise(resolve=>setTimeout(resolve,250));await route.continue();});
 
   const finalSubmit=saved(()=>page.getByRole('button',{name:'提交确认',exact:true}).click(),false);
   await page.locator('#canvas-submit-feedback').getByText('正在提交，请稍候…',{exact:true}).waitFor();await finalSubmit;
-  await page.unroute('**/operation');page.off('request',countSubmission);assert.equal(submissionRequests,1);
+  await page.unroute('**/material-operation');page.off('request',countSubmission);assert.equal(submissionRequests,1);
 
   await page.getByRole('button',{name:'制作需求已确认',exact:true}).waitFor();
   assert((await readJson(editRoot,'brief-confirmation.json')).scope==='initial-brief');

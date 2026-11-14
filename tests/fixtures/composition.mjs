@@ -7,8 +7,8 @@ import { loadImageDecoder } from '../../skills/ppt-imagegen/scripts/images-provi
 
 export const options = { font_file: process.env.PPT_AGENT_TEST_FONT, node_modules: process.env.PPT_AGENT_NODE_MODULES, fixture: true };
 
-export async function compositionFixture(t, { interceptHttps = false, width = 1280, height = 720 } = {}) {
-  const c = await layoutFixture(t);
+export async function compositionFixture(t, { interceptHttps = false, width = 1280, height = 720, prepareDesigns = () => {}, onRequest = async () => {} } = {}) {
+  const c = await layoutFixture(t, () => {}, async () => {}, prepareDesigns);
   const runOptions = interceptHttps ? { ...options, fixture: false, env: { PPT_AGENT_IMAGE_API_KEY: 'synthetic-test-only' } } : options;
   const prepared = await prepareLayoutCalibration(c.workspace, c.runId, system, runOptions);
   const sharp = loadImageDecoder(options.node_modules);
@@ -23,8 +23,9 @@ export async function compositionFixture(t, { interceptHttps = false, width = 12
   if (server) await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   if (interceptHttps) t.mock.method(globalThis, 'fetch', async (url, init) => {
     // Exercise production branches without opening any external connection.
-    assert.equal(url, 'https://example.invalid/v1/images/generations');
+    assert.equal(url, 'https://example.invalid/v1/images/edits');
     assert.equal(init.method, 'POST');
+    await onRequest(url, init);
     calls++;
     return new Response(JSON.stringify({ data: [{ b64_json: png.toString('base64') }] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
   });

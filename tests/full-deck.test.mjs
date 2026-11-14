@@ -118,7 +118,7 @@ test('five-page low-quality deck reuses calibration, requires exact selection an
   assert.equal((await validateFinalRenderPlan(c.workspace, c.runId, c.options)).valid, true);
   assert.equal((await inspectCheckpoint(c.workspace, c.runId)).next_step, 'validate-final-render-plan');
   const input = c.inputs[plan.remaining_page_ids[0]];
-  assert.equal((await inspectLayoutVisual(c.workspace, c.runId, input.visual_input, c.options)).status, 'visual_layer_saved');
+  assert.equal((await inspectLayoutVisual(c.workspace, c.runId, input.visual_input, c.options)).status, 'model_page_saved');
   await assert.rejects(composeLayoutPage(c.workspace, c.runId, input, c.options), /calibration-revision-required/);
   await assert.rejects(record(c, reviewOp(s, s.pages[0])), /layout-already-locked/);
   await assert.rejects(prepareFullDeck(c.workspace, c.runId, c.options), /layout-already-locked/);
@@ -127,7 +127,7 @@ test('five-page low-quality deck reuses calibration, requires exact selection an
   assert.equal(c.calls, 5);
 });
 
-test('new page versions reopen deck issues and invalidate observations without new Provider calls', integration, async t => {
+test('new model page versions reopen deck issues and invalidate observations', integration, async t => {
   const c = await calibrated(t), plan = await prepareFullDeck(c.workspace, c.runId, c.options);
   await generateRemaining(c, plan);
   let s = await reviewAll(c);
@@ -138,19 +138,19 @@ test('new page versions reopen deck issues and invalidate observations without n
   s = await inspect(c);
   await assert.rejects(record(c, op(s, 'resolve-issue', 'rhythm', { target_hash: s.basis.selection_hash, evidence_ref: 'synthetic:unchanged' })), /issue-resolution-requires-new-composition/);
   const id = plan.remaining_page_ids[0];
-  await composeLayoutPage(c.workspace, c.runId, { ...c.inputs[id], settings: { plate_opacity: 0.8 } }, c.options);
+  await composeLayoutPage(c.workspace, c.runId, { visual_input: await c.generate(id, 'revision-08', plan.plan_hash) }, c.options);
   s = await inspect(c);
   assert.equal(s.pages.find(p => p.page_id === id).review_status, 'unreviewed-or-stale');
   await record(c, op(s, 'resolve-issue', 'rhythm', { target_hash: s.basis.selection_hash, evidence_ref: 'synthetic:changed-reviewed' }));
   s = await inspect(c);
   await record(c, reviewOp(s, s.pages.find(p => p.page_id === id)));
   assert.equal((await inspect(c)).ready, true);
-  await composeLayoutPage(c.workspace, c.runId, { ...c.inputs[id], settings: { plate_opacity: 0.7 } }, c.options);
+  await composeLayoutPage(c.workspace, c.runId, { visual_input: await c.generate(id, 'revision-07', plan.plan_hash) }, c.options);
   const html = await buildFullDeckReview(c.workspace, c.runId, c.options);
   assert.equal(html.ready, false);
   assert(html.issues.includes('open-annotation:rhythm'));
   assert((await fs.readFile(html.review, 'utf8')).includes('&lt;script&gt;synthetic&lt;/script&gt;'));
-  assert.equal(c.calls, 5);
+  assert.equal(c.calls, 7);
 });
 
 test('reopened calibration and changed preparation reject previous full-deck jobs and content', integration, async t => {

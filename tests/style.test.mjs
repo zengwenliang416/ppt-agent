@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { setup } from './fixtures/material.mjs';
 import { layoutFixture, system } from './fixtures/layout.mjs';
-import { styleQuestion, planStyles, executeStyleCandidate, reviewStyles, styleSnapshot, styleChecks } from '../skills/ppt-imagegen/scripts/style-preview.mjs';
+import { styleQuestion, planStyles, executeStyleCandidate, reviewStyles, styleSnapshot, styleChecks, currentStylePlan } from '../skills/ppt-imagegen/scripts/style-preview.mjs';
 import { approveStyle, validateStyleLock } from '../skills/ppt-imagegen/scripts/style-lock.mjs';
 import { buildMaterialPack, validateMaterialFreeze } from '../skills/ppt-content/scripts/material-pack.mjs';
 import { inspectCheckpoint } from '../skills/ppt/scripts/checkpoint.mjs';
@@ -68,6 +68,20 @@ test('draft revision refuses approved styles and unsettled provider attempts', a
   await fs.writeFile(path.join(folder,'state.json'),JSON.stringify({status:'dispatched'}));
   await assert.rejects(reviseStyleDraft(c.workspace,c.runId,next,auth),/unsettled-style-attempt/);
   assert.equal(hash(JSON.parse(await fs.readFile(path.join(c.root,'imagegen/style/plan.json')))),plan.plan_hash);
+});
+
+test('draft revision refuses existing staging or history targets without deleting foreign files', async t => {
+  for (const kind of ['staging', 'history']) {
+    const c=await setup(t,false),plan=await planStyles(c.workspace,c.runId,input());
+    const next=input();next.candidates[0].composition='Preserve occupied revision target';
+    const auth=decision('style-draft-revision',{previous_plan_hash:plan.plan_hash,input_hash:hash(next)});
+    const target=path.join(c.root,kind==='staging'?'imagegen/.style-revision-'+hash(next):'imagegen/style-history/'+plan.plan_hash);
+    await fs.mkdir(target,{recursive:true});await fs.writeFile(path.join(target,'keep.txt'),'Unrelated fixture work');
+    await assert.rejects(reviseStyleDraft(c.workspace,c.runId,next,auth),/style-revision-target-exists/);
+    assert.equal(await fs.readFile(path.join(target,'keep.txt'),'utf8'),'Unrelated fixture work');
+    assert.equal(hash(JSON.parse(await fs.readFile(path.join(c.root,'imagegen/style/plan.json')))),plan.plan_hash);
+    await assert.rejects(fs.stat(path.join(c.root,'style-lock.json')),{code:'ENOENT'});
+  }
 });
 
 async function transport(t, { fail = false, same = false, fixture = false, mutate = null } = {}) {
@@ -170,8 +184,11 @@ test('style choice supplies layout tokens and locked visual rules to layout requ
   assert.equal(plan.style_direction.candidate_id, 'editorial');
   const job = await planLayoutVisual(c.workspace, c.runId, { page_id: prepared.calibration.page_ids[0], attempt_id: 'first',
     visual_direction: 'Synthetic quiet background', max_cost: 1, capability: input().capability, provider: input().provider }, options);
-  assert.match(job.job.payload.prompt, /Approved style rules/);
-  assert.match(job.job.payload.prompt, /Asymmetric editorial columns/);
+  const styleLine=job.job.payload.prompt.split(/\r?\n/).find(line=>line.startsWith('Approved visual style rules '));
+  const rules=JSON.parse(styleLine.slice(styleLine.indexOf(': ')+2));
+  assert.equal(rules.composition,plan.style_direction.composition);
+  assert.equal(rules.imagery,plan.style_direction.imagery);
+  assert.equal(Object.hasOwn(rules,'system'),false,'reference font system is not a final model typography rule');
 });
 
 test('known fixtures and byte-identical style candidates cannot be approved', integration, async t => {
@@ -277,4 +294,32 @@ test('large aspect mismatch retains original and never repeats the dispatched st
  await assert.rejects(executeStyleCandidate(c.workspace,c.runId,'editorial',auth,options),/provider-image-not-16x9/);
  assert((await fs.readFile(path.join(c.root,'imagegen/style/candidates/editorial/original-image.bin'))).equals(png));
  await assert.rejects(executeStyleCandidate(c.workspace,c.runId,'editorial',auth,options),/no-auto-retry/);assert.equal(calls,1);
+});
+
+
+test('historical successful style code fingerprints remain readable while old unexecuted requests cannot dispatch', integration, async t => {
+  const c=await setup(t,false),g=await generated(c,t);
+  const planFile=path.join(c.root,'imagegen/style/plan.json'), plan=JSON.parse(await fs.readFile(planFile));
+  plan.code['images-provider.mjs']='a'.repeat(64);
+  const planHash=hash(plan);await fs.writeFile(planFile,JSON.stringify(plan));
+  for(const candidate of plan.candidates){
+    const folder=path.join(c.root,'imagegen/style/candidates',candidate.direction.candidate_id);
+    const read=async name=>JSON.parse(await fs.readFile(path.join(folder,name+'.json')));
+    const auth=await read('authorization'),receipt=await read('receipt'),state=await read('state');
+    auth.plan_hash=planHash;receipt.plan_hash=planHash;receipt.authorization_hash=hash(auth);
+    state.plan_hash=planHash;state.authorization_hash=hash(auth);state.receipt_hash=hash(receipt);
+    for(const [name,value] of Object.entries({authorization:auth,receipt,state}))await fs.writeFile(path.join(folder,name+'.json'),JSON.stringify(value));
+  }
+  const historical=await currentStylePlan(c.workspace,c.runId);assert.equal(historical.plan_hash,planHash);
+  const review=await reviewStyles(c.workspace,c.runId,g.opts);
+  await approveStyle(c.workspace,c.runId,{...g.approve,snapshot_hash:review.snapshot_hash},g.opts);
+  assert.equal((await validateStyleLock(c.workspace,c.runId,g.opts)).valid,true);
+  assert.equal(g.calls(),4);
+  const pending=await setup(t,false), fresh=await planStyles(pending.workspace,pending.runId,input());
+  const file=path.join(pending.root,'imagegen/style/plan.json'),old=JSON.parse(await fs.readFile(file));
+  old.code['images-provider.mjs']='b'.repeat(64);await fs.writeFile(file,JSON.stringify(old));
+  assert.equal((await currentStylePlan(pending.workspace,pending.runId)).plan_hash,hash(old));
+  await assert.rejects(executeStyleCandidate(pending.workspace,pending.runId,'editorial',decision('style-preview-execution',{
+    plan_hash:hash(old),max_requests:4,max_cost:1,data_scope:old.data_scope}),options),/style-execution-code-changed-replan-required/);
+  assert.equal(g.calls(),4);
 });

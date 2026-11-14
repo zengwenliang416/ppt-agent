@@ -18,8 +18,8 @@ function review(s, p) {
     before_hash: s.snapshot_hash, type: 'review-page', target_id: p.page_id,
     value: { composition_hash: p.composition_hash, checks: checks(calibrationChecks) } };
 }
-export async function lockedFinalFixture(t) {
-  const c = await compositionFixture(t, { interceptHttps: true });
+export async function lockedFinalFixture(t, prepareDesigns = () => {}, onRequest = async () => {}) {
+  const c = await compositionFixture(t, { interceptHttps: true, prepareDesigns, onRequest });
   for (const id of c.prepared.calibration.page_ids) {
     await composeLayoutPage(c.workspace, c.runId, { visual_input: await c.generate(id) }, c.options);
   }

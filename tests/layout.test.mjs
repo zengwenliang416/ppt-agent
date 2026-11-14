@@ -84,7 +84,7 @@ test('renderer configuration changes create a distinct retained preparation vers
   assert.equal((await validateLayoutPreparation(c.workspace, c.runId, options)).plan_hash, second.plan_hash);
 });
 
-test('overflow and unsupported data/assets remain explicit blockers without font shrinking', integration, async t => {
+test('overflow and unbound data/assets remain explicit blockers without font shrinking', integration, async t => {
   const c = await layoutFixture(t, pages => {
     pages[0].copy.body = '长'.repeat(500);
     pages[0].quantitative = true;
@@ -93,8 +93,8 @@ test('overflow and unsupported data/assets remain explicit blockers without font
   });
   const output = await prepareLayoutCalibration(c.workspace, c.runId, system, options);
   const page = output.pages.find(p => p.page_id === 'page-1');
-  assert(page.issues.includes('dataset-rendering-not-implemented'));
-  assert(page.issues.includes('asset-rendering-not-implemented'));
+  assert(page.issues.includes('dataset-binding-required:metrics'));
+  assert(page.issues.includes('asset-binding-required:public'));
   assert(page.issues.includes('text-overflow:body'));
   const recipe = JSON.parse(await fs.readFile(path.join(c.root, page.files.recipe)));
   const body = recipe.text_layers.find(layer => layer.id === 'body');

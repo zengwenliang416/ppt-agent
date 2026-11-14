@@ -16,8 +16,9 @@ test('one scene preserves node labels, metric values, table cells and connected 
   const scene=structuredScene(objects,system);
   assert.deepEqual(scene.shapes.find(s=>s.id==='edge').points,[320,245,440,245]);
   assert.equal(scene.shapes.find(s=>s.id==='edge').end_arrow,'triangle');
-  for(const value of ['读取源代码','生成迁移方案','待人工核验','交付检查','输入','结果','逐项保留'])assert(scene.texts.some(t=>t.text===value));
-  assert.equal(scene.shapes.filter(s=>s.id.startsWith('table-cell-')).length,6);
+  for(const value of ['读取源代码','生成迁移方案','待人工核验','交付检查'])assert(scene.texts.some(t=>t.text===value));
+  assert.deepEqual(scene.tables[0].rows,[['输入','结果'],['页面方案','可编辑对象'],['原文与引用','逐项保留']]);
+  assert.equal(scene.shapes.filter(s=>s.id.startsWith('table-cell-')).length,0);
   assert(scene.texts.every(t=>t.box.x>=0&&t.box.y+t.box.height<=608));
 });
 test('object contracts reject dangling connectors, connector chains, ignored style and malformed data',()=>{

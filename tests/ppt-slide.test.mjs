@@ -62,6 +62,14 @@ test('internal adapter and real CLI exercise stable IDs, claims, resume and atom
   assert.match(result.stderr, /OK/);
 });
 
+test('native line/bar charts, tables, picture bytes, formula and Chinese notes survive real OOXML and Office', {
+  skip: process.env.PPT_AGENT_TEST_OFFICE_RENDER !== '1' ? 'Explicit real Office renderer test opt-in required' : false,
+}, async () => {
+  const result = await run(python, ['-B', path.join(repository, 'tests/ppt_slide_native_objects_test.py')]);
+  assert.equal(result.code, 0, result.stdout + result.stderr);
+  assert.match(result.stderr, /OK/);
+});
+
 test('real LibreOffice rendering, evidence-bound page review and guarded recording', {
   skip: process.env.PPT_AGENT_TEST_OFFICE_RENDER !== '1' ? 'Explicit real Office renderer test opt-in required' : false,
 }, async () => {
@@ -74,6 +82,12 @@ test('whole-deck rendering, current-envelope checks and immutable explicit lock'
   skip: process.env.PPT_AGENT_TEST_OFFICE_RENDER !== '1' ? 'Explicit real Office renderer test opt-in required' : false,
 }, async () => {
   const result = await run(python, ['-B', path.join(repository, 'tests/ppt_slide_deck_test.py')]);
+  assert.equal(result.code, 0, result.stdout + result.stderr);
+  assert.match(result.stderr, /OK/);
+});
+
+test('source display survives native reconstruction, evidence notes and Office rendering', async () => {
+  const result = await run(python, ['-B', path.join(repository, 'tests/ppt_slide_source_display_test.py')]);
   assert.equal(result.code, 0, result.stdout + result.stderr);
   assert.match(result.stderr, /OK/);
 });

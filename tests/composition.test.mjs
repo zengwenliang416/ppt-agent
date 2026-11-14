@@ -11,7 +11,7 @@ import { inspectCheckpoint } from '../skills/ppt/scripts/checkpoint.mjs';
 const integration = { skip: !options.font_file ? 'Explicit font and sharp required for composition pixel tests' : false };
 const readJson = async file => JSON.parse(await fs.readFile(file, 'utf8'));
 
-test('composition preserves original glyph layers, exposes the visual background and replays without calls', integration, async t => {
+test('composition preserves model page pixels and keeps glyphs as reference only', integration, async t => {
   const c = await compositionFixture(t), input = { visual_input: await c.generate() };
   const preparedPage = c.prepared.pages.find(p => p.page_id === input.visual_input.page_id);
   const source = await fs.readFile(path.join(c.root, preparedPage.files.content), 'utf8');
@@ -30,23 +30,24 @@ test('composition preserves original glyph layers, exposes the visual background
   const raw = await c.sharp(result.image).raw().toBuffer({ resolveWithObject: true });
   const sample = (x, y) => [...raw.data.subarray((y * 1280 + x) * raw.info.channels, (y * 1280 + x) * raw.info.channels + 3)];
   assert.deepEqual(sample(5, 700), [126, 180, 175]);
-  assert.deepEqual(sample(5, 5), [246, 241, 232]);
+  assert.deepEqual(sample(5, 5), [126, 180, 175]);
+  assert.equal(manifest.recipe.local_text_role, 'reference-only');
+  assert.deepEqual(manifest.recipe.layer_order, ['model-page']);
+  assert.equal(manifest.hashes.visual, manifest.hashes.composite);
   assert.equal((await validateLayoutComposition(c.workspace, c.runId, input, options)).valid, true);
-  assert.equal((await composeLayoutPage(c.workspace, c.runId, { ...input, settings: { plate_opacity: 0.9 } }, options)).reused, true);
+  assert.equal((await composeLayoutPage(c.workspace, c.runId, { ...input, settings: {} }, options)).reused, true);
   assert.equal(c.calls, 1);
   assert.equal((await inspectCheckpoint(c.workspace, c.runId)).next_step, 'validate-layout-compositions');
   await assert.rejects(fs.stat(path.join(c.root, 'imagegen/layout/layout-lock.json')), { code: 'ENOENT' });
 });
 
-test('reading plate revisions retain previous versions and cannot change text or call the Provider', integration, async t => {
+test('local overlay settings cannot modify the model page or create a replacement approval version', integration, async t => {
   const c = await compositionFixture(t), visual_input = await c.generate();
   const first = await composeLayoutPage(c.workspace, c.runId, { visual_input }, options);
-  const second = await composeLayoutPage(c.workspace, c.runId, { visual_input, settings: { plate_opacity: 0.5 } }, options);
-  assert.notEqual(first.composition_hash, second.composition_hash);
-  assert.equal(await fs.readFile(path.join(path.dirname(first.image), 'content-overlay.svg'), 'utf8'), await fs.readFile(path.join(path.dirname(second.image), 'content-overlay.svg'), 'utf8'));
+  for (const plate_opacity of [0, 0.5, 0.9, 2]) await assert.rejects(
+    composeLayoutPage(c.workspace, c.runId, { visual_input, settings: { plate_opacity } }, options), /local-overlay-settings-not-supported/);
   assert((await fs.stat(first.image)).isFile());
   assert.equal(c.calls, 1);
-  await assert.rejects(composeLayoutPage(c.workspace, c.runId, { visual_input, settings: { plate_opacity: 2 } }, options), /invalid-composition-settings/);
 });
 
 test('new visual attempts can reuse the same content pixels without overwriting the old composite', integration, async t => {
@@ -85,7 +86,11 @@ test('three-page review reports missing pages and never turns complete fixtures 
   const c = await compositionFixture(t);
   const empty = await buildLayoutCalibrationReview(c.workspace, c.runId, options);
   assert.equal(empty.complete_page_set, false);
-  assert.equal(empty.issues.length, 3);
+  assert.equal(empty.issues.filter(issue => issue.startsWith('layout-composition-missing:')).length, 3);
+  for (const page of c.prepared.pages) {
+    assert.deepEqual(empty.pages.find(p => p.page_id === page.page_id).preparation.issues, page.issues);
+    for (const issue of page.issues) assert(empty.issues.includes(page.page_id + ':' + issue));
+  }
   for (const id of c.prepared.calibration.page_ids) await composeLayoutPage(c.workspace, c.runId, { visual_input: await c.generate(id) }, options);
   const review = await buildLayoutCalibrationReview(c.workspace, c.runId, options);
   assert.equal(review.complete_page_set, true);
@@ -112,7 +117,7 @@ test('rewritten layer hashes and approval flags cannot bypass reconstruction or 
   const manifest = await readJson(file);
   const platesFile = path.join(folder, 'reading-plates.svg');
   const plates = await fs.readFile(platesFile, 'utf8');
-  const changed = plates.replace('fill-opacity="0.9"', 'fill-opacity="0.1"');
+  const changed = plates.replace('</svg>', '<rect width="1280" height="720" fill="black"/></svg>');
   await fs.writeFile(platesFile, changed);
   await fs.writeFile(file, JSON.stringify({ ...manifest, hashes: { ...manifest.hashes, plates: bytesHash(Buffer.from(changed)) } }));
   await assert.rejects(validateLayoutComposition(c.workspace, c.runId, input, options), /composition-layer-reconstruction-mismatch/);
